@@ -4,7 +4,7 @@ Two ways through Groundwork, depending on how much time the reader has.
 
 ## Thirty seconds
 
-Open the [finished record](https://nativebees.github.io/Groundwork/?example=worked#/record). It loads a completed run in memory and leaves your own choices alone.
+Open the [finished record](https://nativebees.github.io/Groundwork/?example=worked#/record). It loads a completed run in memory, opens on the record itself and leaves your own choices alone.
 
 Read four things on the page. The question at the top is one question that one person can decide. "Who owns what" has a name on every row, including the staffing question that nobody asked this program to answer. "Not decided here" says that the two open roles go to February planning and that the usage report is not part of that decision. The panel on the right reads "4 of 4 kept".
 

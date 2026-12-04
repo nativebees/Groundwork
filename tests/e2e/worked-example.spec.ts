@@ -14,6 +14,10 @@ test('a reviewer can open the finished record and return to their own unchanged 
   await expect(page.getByTestId('rules-kept')).toHaveText('4 of 4 kept');
   await expect(page.getByTestId('record')).toContainText('One home, named owners');
   await expect(page.getByTestId('save-status')).toHaveText('Example choices last until refresh');
+  // The link opens on the record itself, with the notice that it is an example still in view.
+  await expect(page.getByRole('heading', { name: 'Who owns the triage workflow' })).toBeInViewport();
+  await expect(page.getByTestId('rules-kept')).toBeInViewport();
+  await expect(page.getByRole('complementary', { name: 'Worked example' })).toBeInViewport();
 
   // The example can be explored. Its steps show the choices that were made.
   await page.getByTestId('nav-align').click();

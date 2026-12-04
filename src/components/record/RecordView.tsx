@@ -1,9 +1,10 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { CircleAlert, CircleCheck, CircleDashed, Copy, FileText } from 'lucide-react';
 import { DECIDER, YOU } from '../../fixtures/company';
 import { DECISION_BY_ID } from '../../fixtures/decisions';
 import { cn } from '../../lib/cn';
 import { copyText, downloadText } from '../../lib/download';
+import { isWorkedExample } from '../../lib/example';
 import { formatDate } from '../../lib/format';
 import { STEPS, hrefFor } from '../../lib/router';
 import { buildRecord, exportFileName, recordMarkdown } from '../../rules/record';
@@ -77,7 +78,7 @@ function RecordDocument({ record }: { record: DecisionRecord }) {
       aria-labelledby="record-title"
     >
       <header className="border-b border-rule-strong pb-5">
-        <p className="text-[13px] text-ink-2">Decision record, {record.company}</p>
+        <p className="text-[13px] text-ink-2">Decision record for {record.company}, a synthetic company</p>
         <h2 id="record-title" className="font-display mt-1 text-[30px] leading-[1.1] sm:text-[36px]">
           {record.title}
         </h2>
@@ -245,6 +246,24 @@ export function RecordView({ onOpenAbout }: { onOpenAbout: () => void }) {
   const record = useMemo(() => buildRecord(state), [state]);
   const ready = record.status === 'ready';
   const allChosen = record.rules.every((r) => r.status !== 'open');
+  const commsChosen = state.choices.comms !== null;
+
+  // The worked example exists to show the output, so its link opens on the record itself.
+  const recordRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = recordRef.current;
+    if (!el || !isWorkedExample()) return;
+    el.scrollIntoView({ block: 'start', behavior: 'instant' });
+    // Web fonts can change the height of the text above. Settle once more, unless the visitor has already scrolled.
+    const settledAt = window.scrollY;
+    let cancelled = false;
+    void document.fonts.ready.then(() => {
+      if (!cancelled && Math.abs(window.scrollY - settledAt) < 4) el.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const download = () => {
     const at = new Date().toISOString();
@@ -261,18 +280,21 @@ export function RecordView({ onOpenAbout }: { onOpenAbout: () => void }) {
   return (
     <div className="mx-auto max-w-[1180px] px-4 pt-10 pb-28 sm:px-6 sm:pt-14">
       <StepHeader stepId="record" title="Write it so it holds.">
-        One page for {DECIDER.name.split(' ')[0]}, and for whoever holds this program after you. It is built from your choices. One choice
-        is left.
+        One page for {DECIDER.name.split(' ')[0]}, and for whoever holds this program after you.{' '}
+        {commsChosen ? 'It is built from the four choices in this guide.' : 'It is built from your choices. One choice is left.'}
       </StepHeader>
 
-      <div className="mt-8 max-w-[860px] scroll-mt-28" id="choice-comms">
+      <div className="mt-8 max-w-[860px] scroll-mt-[var(--stick,7rem)]" id="choice-comms">
         <ChoiceGroup decision={DECISION_BY_ID.comms} />
       </div>
 
-      <div className="mt-12 grid items-start gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div
+        ref={recordRef}
+        className="mt-12 grid scroll-mt-[var(--stick,7rem)] items-start gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]"
+      >
         <RecordDocument record={record} />
 
-        <aside className="lg:sticky lg:top-28" aria-labelledby="rules-title" data-testid="rules">
+        <aside className="lg:sticky lg:top-[var(--stick,7rem)]" aria-labelledby="rules-title" data-testid="rules">
           <div
             className={cn(
               'rounded-[18px] px-5 py-5',

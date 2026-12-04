@@ -41,7 +41,7 @@ The Smart Report card borrows the documented structure of the feature and nothin
 
 ## The record
 
-The record is a white page on the ivory canvas, with the question in the display face and every other part under a small plain label. A gap is a clay-washed line directly under the part it affects, and a part with no owner reads "Nobody" in clay. The panel beside the record counts the ground rules kept and turns dark when all four are.
+The record is a white page on the ivory canvas, with the question in the display face and every other part under a small plain label. Its first line says that Larkfield is a synthetic company, so the page carries that label wherever it is seen or captured. A gap is a clay-washed line directly under the part it affects, and a part with no owner reads "Nobody" in clay. The panel beside the record counts the ground rules kept and turns dark when all four are.
 
 ## Motion
 

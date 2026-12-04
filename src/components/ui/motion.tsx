@@ -53,7 +53,7 @@ export function Stage({
   }, [show, scroll]);
   if (!show) return null;
   return (
-    <div ref={ref} className={cn('reveal scroll-mt-28', className)} data-testid={testId}>
+    <div ref={ref} className={cn('reveal scroll-mt-[var(--stick,7rem)]', className)} data-testid={testId}>
       {children}
     </div>
   );

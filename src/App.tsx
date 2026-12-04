@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, CircleAlert, Info, RotateCcw, X } from 'lucide-react';
 import { AboutDrawer } from './components/AboutDrawer';
 import { GuideDock } from './components/GuideDock';
@@ -80,6 +80,26 @@ function Shell() {
     dismissToast();
   }, [route.view, dismissToast]);
 
+  // Anchors and pinned panels sit just below the pinned header, whatever its height.
+  // On a phone the header scrolls away, so the offset is only a small gap.
+  const stickyRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = stickyRef.current;
+    if (!el) return;
+    const update = () => {
+      const pinned = window.getComputedStyle(el).position === 'sticky';
+      document.documentElement.style.setProperty('--stick', `${(pinned ? el.offsetHeight : 0) + 16}px`);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    window.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
   return (
     <GuideDock view={route.view}>
       <div className="flex min-h-screen flex-col">
@@ -94,98 +114,115 @@ function Shell() {
           Skip to content
         </a>
 
-        <header className="z-40 md:sticky md:top-0">
-          {/* Identity and boundary strip. Always visible, so the nature of the demo is never in doubt. */}
-          <div className="border-b border-rule bg-surface-soft">
-            <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1.5 sm:px-6">
-              <p className="text-[11.5px] text-ink-2">Independent portfolio concept by Sean Gillespie</p>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <Tag tone="outline" className="bg-paper">
-                  Demo, synthetic company data
-                </Tag>
-                <Tag tone="outline" className="bg-paper" title={ask.note}>
-                  <span className="h-1.5 w-1.5 rounded-full bg-ink-2" aria-hidden="true" />
-                  Scripted guidance
-                </Tag>
-                {example ? (
-                  <span className="meta text-[11px]" data-testid="save-status">
-                    Example choices last until refresh
-                  </span>
-                ) : (
-                  <SaveIndicator mode={save.mode} savedAt={save.savedAt} />
-                )}
+        {/* The header stays in view on larger screens. In the worked example its notice stays with it. */}
+        <div ref={stickyRef} className="z-40 md:sticky md:top-0">
+          <header>
+            {/* Identity and boundary strip. Always visible, so the nature of the demo is never in doubt. */}
+            <div className="border-b border-rule bg-surface-soft">
+              <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1.5 sm:px-6">
+                <p className="text-[11.5px] text-ink-2">Independent portfolio concept by Sean Gillespie</p>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <Tag tone="outline" className="bg-paper">
+                    Demo, synthetic company data
+                  </Tag>
+                  <Tag tone="outline" className="bg-paper" title={ask.note}>
+                    <span className="h-1.5 w-1.5 rounded-full bg-ink-2" aria-hidden="true" />
+                    Scripted guidance
+                  </Tag>
+                  {example ? (
+                    <span className="meta text-[11px]" data-testid="save-status">
+                      Example choices last until refresh
+                    </span>
+                  ) : (
+                    <SaveIndicator mode={save.mode} savedAt={save.savedAt} />
+                  )}
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="border-b border-rule bg-canvas/92 backdrop-blur-md">
-            <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5 sm:px-6">
-              <a href={hrefFor('home')} className="flex items-center gap-2.5 no-underline" data-testid="nav-home">
-                <Mark />
-                <span className="flex flex-col leading-none">
-                  <span className="font-display text-[24px] leading-none tracking-[-0.02em] text-ink">Groundwork</span>
-                  <span className="mt-1 text-[11px] text-ink-2">Decision guide</span>
-                </span>
-                <span className="sr-only">, overview</span>
-              </a>
+            <div className="border-b border-rule bg-canvas">
+              <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5 sm:px-6">
+                <a href={hrefFor('home')} className="flex items-center gap-2.5 no-underline" data-testid="nav-home">
+                  <Mark />
+                  <span className="flex flex-col leading-none">
+                    <span className="font-display text-[24px] leading-none tracking-[-0.02em] text-ink">Groundwork</span>
+                    <span className="mt-1 text-[11px] text-ink-2">Decision guide</span>
+                  </span>
+                  <span className="sr-only">, overview</span>
+                </a>
 
-              <nav aria-label="Steps" className="order-last w-full md:order-none md:flex md:w-auto md:flex-1 md:justify-center">
-                <ol className="flex items-center justify-between gap-0.5 rounded-full border border-rule-strong bg-paper p-1 shadow-paper md:inline-flex md:justify-start">
-                  {STEPS.map((step) => {
-                    const active = route.view === step.id;
-                    const done = progress[step.id];
-                    return (
-                      <li key={step.id}>
-                        <a
-                          href={hrefFor(step.id)}
-                          aria-current={active ? 'page' : undefined}
-                          data-testid={`nav-${step.id}`}
-                          className={cn(
-                            'flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] whitespace-nowrap no-underline transition-colors duration-200 sm:pr-3.5 sm:pl-1.5',
-                            active ? 'bg-ink font-semibold text-canvas' : 'text-ink-2 hover:bg-surface-soft hover:text-ink',
-                          )}
-                        >
-                          <span
-                            aria-hidden="true"
+                <nav aria-label="Steps" className="order-last w-full md:order-none md:flex md:w-auto md:flex-1 md:justify-center">
+                  <ol className="flex items-center justify-between gap-0.5 rounded-full border border-rule-strong bg-paper p-1 shadow-paper md:inline-flex md:justify-start">
+                    {STEPS.map((step) => {
+                      const active = route.view === step.id;
+                      const done = progress[step.id];
+                      return (
+                        <li key={step.id}>
+                          <a
+                            href={hrefFor(step.id)}
+                            aria-current={active ? 'page' : undefined}
+                            data-testid={`nav-${step.id}`}
                             className={cn(
-                              'tabular hidden h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold sm:flex',
-                              active ? 'bg-canvas text-ink' : done ? 'bg-sage-wash text-sage-deep' : 'bg-surface text-ink-2',
+                              'flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] whitespace-nowrap no-underline transition-colors duration-200 sm:pr-3.5 sm:pl-1.5',
+                              active ? 'bg-ink font-semibold text-canvas' : 'text-ink-2 hover:bg-surface-soft hover:text-ink',
                             )}
                           >
-                            {done && !active ? <Check size={12} strokeWidth={3} /> : step.step}
-                          </span>
-                          {step.label}
-                          {done && <span className="sr-only">, choice made</span>}
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </nav>
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                'tabular hidden h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold sm:flex',
+                                active ? 'bg-canvas text-ink' : done ? 'bg-sage-wash text-sage-deep' : 'bg-surface text-ink-2',
+                              )}
+                            >
+                              {done && !active ? <Check size={12} strokeWidth={3} /> : step.step}
+                            </span>
+                            {step.label}
+                            {done && <span className="sr-only">, choice made</span>}
+                          </a>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </nav>
 
-              <div className="ml-auto flex items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon={<Info size={14} aria-hidden="true" />}
-                  onClick={() => setAboutOpen(true)}
-                  data-testid="open-about"
-                >
-                  How this works
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon={<RotateCcw size={14} aria-hidden="true" />}
-                  onClick={() => setResetOpen(true)}
-                  data-testid="open-reset"
-                >
-                  Start over
-                </Button>
+                <div className="ml-auto flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<Info size={14} aria-hidden="true" />}
+                    onClick={() => setAboutOpen(true)}
+                    data-testid="open-about"
+                  >
+                    How this works
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<RotateCcw size={14} aria-hidden="true" />}
+                    onClick={() => setResetOpen(true)}
+                    data-testid="open-reset"
+                  >
+                    Start over
+                  </Button>
+                </div>
               </div>
             </div>
-          </div>
-        </header>
+          </header>
+
+          {example && (
+            <aside className="border-b border-[#ead9a8] bg-ochre-wash" aria-label="Worked example" data-testid="example-notice">
+              <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 text-[13px] sm:px-6">
+                <p>
+                  <span className="font-semibold">Worked example. </span>
+                  The four choices that keep every ground rule, and the record they produce.
+                </p>
+                <a href={workedExampleUrl(false)} className="font-semibold text-ink underline underline-offset-4">
+                  Return to my own run
+                </a>
+              </div>
+            </aside>
+          )}
+        </div>
 
         {save.issue === 'corrupt' && !issueDismissed && (
           <div className="border-b border-rule bg-ochre-wash">
@@ -199,20 +236,6 @@ function Shell() {
               </button>
             </div>
           </div>
-        )}
-
-        {example && (
-          <aside className="border-b border-[#ead9a8] bg-ochre-wash" aria-label="Worked example" data-testid="example-notice">
-            <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 text-[13px] sm:px-6">
-              <p>
-                <span className="font-semibold">Worked example. </span>
-                The four choices that keep every ground rule, and the record they produce.
-              </p>
-              <a href={workedExampleUrl(false)} className="font-semibold text-ink underline underline-offset-4">
-                Return to my own run
-              </a>
-            </div>
-          </aside>
         )}
 
         <main id="main" ref={mainRef} tabIndex={-1} className="flex-1 outline-none">
