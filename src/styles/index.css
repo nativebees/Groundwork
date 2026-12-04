@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 
 /*
-  Fieldwork design tokens.
-  Custom Fieldwork choices inspired by Claude's visual language. Not a claim to
+  Groundwork design tokens, carried over from Fieldwork.
+  Custom choices inspired by Claude's visual language. Not a claim to
   reproduce official typography or site CSS. Contrast for every text pairing used
   in the app is asserted in src/styles/tokens.test.ts.
 */
@@ -432,23 +432,24 @@
   scrollbar-color: var(--color-rule-strong) transparent;
 }
 
-.fw-example-notice {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.45rem 1rem;
-  padding: 0.7rem clamp(1rem, 3vw, 2.5rem);
-  background: var(--color-ochre-wash);
-  color: var(--color-ink);
-  border-bottom: 1px solid #ead9a8;
-  font-size: 0.8rem;
+/* A faint survey grid for ink panels. Decorative, so it sits behind the content. */
+@utility plate-grid {
+  background-image:
+    linear-gradient(90deg, transparent calc(100% - 1px), rgb(250 249 245 / 0.06) 0),
+    linear-gradient(0deg, transparent calc(100% - 1px), rgb(250 249 245 / 0.06) 0);
+  background-size: 28px 28px;
 }
-.fw-example-notice strong {
-  margin-right: 0.55rem;
+
+/* Draws an SVG path once. The path needs pathLength="1". Set --i to stagger siblings. */
+@utility draw-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw-line 900ms var(--ease-out-quiet) forwards;
+  animation-delay: calc(var(--i, 0) * 160ms + 250ms);
 }
-.fw-example-notice a {
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+
+@keyframes draw-line {
+  to {
+    stroke-dashoffset: 0;
+  }
 }

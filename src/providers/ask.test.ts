@@ -1,33 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GUIDE_ENTRIES, type GuideContext } from '../fixtures/guide';
 import { SOURCE_BY_ID } from '../fixtures/knowledge';
+import { STEPS } from '../lib/router';
 import { LiveAskProvider, ScenarioAskProvider, activeAskProvider, matchEntry, tokenize, validateLiveAnswer } from './ask';
 
-const context: GuideContext = {
-  view: 'account',
-  sellerId: 'ae-new',
-  constraintKnown: false,
-  decisionRecorded: false,
-  programChanges: 0,
-  rubricPoints: 0,
-  rubricMax: 10,
-  suggestedQuestion: 'Can you walk me through the last campaign brief?',
-};
+const context: GuideContext = { view: 'signal', made: 0, kept: 0, total: 4 };
 
 describe('the reviewed answer set', () => {
   it('cites only sources that exist', () => {
     for (const entry of GUIDE_ENTRIES) for (const id of entry.sourceIds) expect(SOURCE_BY_ID[id], `${entry.id} cites ${id}`).toBeDefined();
   });
 
-  it('answers every entry in every state without empty paragraphs', () => {
+  it('answers every entry at the start and at the end without empty paragraphs', () => {
     for (const entry of GUIDE_ENTRIES) {
-      for (const constraintKnown of [false, true]) {
-        const paragraphs = entry.answer({
-          ...context,
-          constraintKnown,
-          decisionRecorded: constraintKnown,
-          programChanges: constraintKnown ? 3 : 0,
-        });
+      for (const made of [0, 4]) {
+        const paragraphs = entry.answer({ ...context, made, kept: made });
         expect(paragraphs.length).toBeGreaterThan(0);
         for (const p of paragraphs) expect(p.trim().length).toBeGreaterThan(20);
       }
@@ -37,6 +24,13 @@ describe('the reviewed answer set', () => {
   it('finds its own questions', () => {
     for (const entry of GUIDE_ENTRIES) expect(matchEntry(entry.question)?.id, entry.question).toBe(entry.id);
   });
+
+  it('never claims to be a model', () => {
+    for (const entry of GUIDE_ENTRIES) {
+      const text = entry.answer(context).join(' ');
+      expect(text).not.toMatch(/Claude (wrote|generated|says|thinks)/);
+    }
+  });
 });
 
 describe('matchEntry', () => {
@@ -45,15 +39,16 @@ describe('matchEntry', () => {
   });
 
   it('matches free text to the closest entry', () => {
-    expect(matchEntry('When should I bring up more seats?')?.id).toBe('expansion');
+    expect(matchEntry('can the report decide the headcount for those roles')?.id).toBe('report-limits');
     expect(matchEntry('is this really claude answering me')?.id).toBe('is-this-claude');
     expect(matchEntry('smart reports')?.id).toBe('what-is-smart-report');
+    expect(matchEntry('how do I handle a leader who resists process')?.id).toBe('resist-process');
   });
 
   it('returns nothing for empty or unrelated text', () => {
     expect(matchEntry('')).toBeNull();
     expect(matchEntry('zxqv plumbus')).toBeNull();
-    expect(matchEntry('what is the weather forecast tomorrow in Lisbon')).toBeNull();
+    expect(matchEntry('weather forecast tomorrow in Lisbon')).toBeNull();
   });
 });
 
@@ -81,8 +76,8 @@ describe('ScenarioAskProvider', () => {
     expect(response.suggestions.length).toBeGreaterThan(0);
   });
 
-  it('offers suggestions for every view', () => {
-    for (const view of ['home', 'account', 'rehearsal', 'studio', 'preview', 'review'] as const) {
+  it('offers suggestions on the overview and on every step', () => {
+    for (const view of ['home', ...STEPS.map((s) => s.id)] as const) {
       expect(provider.suggestions({ ...context, view }).length, view).toBeGreaterThan(0);
     }
   });

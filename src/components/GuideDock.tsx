@@ -1,15 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowUp, Minus } from 'lucide-react';
-import { ACCOUNT, SELLER_PROFILES } from '../fixtures/account';
 import { GUIDE_ENTRY_BY_ID, type GuideContext, type GuideView } from '../fixtures/guide';
 import { cn } from '../lib/cn';
 import { activeAskProvider, type AskResponse, type AskSuggestion } from '../providers/ask';
-import { activeCoachingProvider } from '../providers/coaching';
-import { baselineProgram } from '../rules/export';
-import { diffPrograms } from '../rules/program';
-import { rubricTotal, scoreSellerRubric } from '../rules/sellerRubric';
-import { useAccountData } from '../state/data';
-import { PRIMARY_RECOMMENDATION_ID } from '../state/reducer';
+import { checkRules } from '../rules/record';
 import { useStore } from '../state/store';
 import { Pip } from './Pip';
 import { prefersReducedMotion } from './ui/motion';
@@ -43,48 +37,18 @@ interface Message {
 
 function useGuideContext(view: GuideView): GuideContext {
   const { state } = useStore();
-  const { data } = useAccountData();
-  const [question, setQuestion] = useState('Can you walk me through a recent piece of recurring work, from first draft to sign-off?');
-  const seller = SELLER_PROFILES[state.sellerProfileId];
-
-  // The suggested discovery question comes from the coaching provider, so the dock and the page agree.
-  useEffect(() => {
-    if (data.status !== 'ready') return;
-    const hypothesis = data.value.hypotheses.find((h) => h.id === PRIMARY_RECOMMENDATION_ID);
-    if (!hypothesis) return;
-    let live = true;
-    activeCoachingProvider()
-      .getGuidance({ seller, account: ACCOUNT, hypothesis })
-      .then((g) => live && setQuestion(g.question))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [data, seller]);
-
   return useMemo(() => {
-    const total = rubricTotal(
-      scoreSellerRubric({
-        profileId: state.sellerProfileId,
-        rehearsal: state.rehearsal,
-        program: state.program,
-        constraintKnown: state.constraint !== null,
-      }),
-    );
+    const rules = checkRules(state);
     return {
       view,
-      sellerId: state.sellerProfileId,
-      constraintKnown: state.constraint !== null,
-      decisionRecorded: Boolean(state.decisions[PRIMARY_RECOMMENDATION_ID]),
-      programChanges: diffPrograms(baselineProgram(state), state.program).length,
-      rubricPoints: total.points,
-      rubricMax: total.max,
-      suggestedQuestion: question,
+      made: rules.filter((r) => r.status !== 'open').length,
+      kept: rules.filter((r) => r.status === 'kept').length,
+      total: rules.length,
     };
-  }, [view, state, question]);
+  }, [view, state]);
 }
 
-export function GuideDock({ view, hidden = false, children }: { view: GuideView; hidden?: boolean; children: ReactNode }) {
+export function GuideDock({ view, children }: { view: GuideView; children: ReactNode }) {
   const provider = useMemo(() => activeAskProvider(), []);
   const context = useGuideContext(view);
   const [open, setOpen] = useState(false);
@@ -156,7 +120,7 @@ export function GuideDock({ view, hidden = false, children }: { view: GuideView;
     <DockContext.Provider value={api}>
       {children}
 
-      <div className={cn('pointer-events-none fixed inset-x-0 bottom-0 z-[45] flex justify-end p-3 sm:p-5', hidden && 'hidden')}>
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[45] flex justify-end p-3 sm:p-5">
         {open ? (
           <section
             role="dialog"
@@ -204,9 +168,9 @@ export function GuideDock({ view, hidden = false, children }: { view: GuideView;
             >
               {messages.length === 0 && (
                 <div className="reveal text-[14px] leading-relaxed">
-                  <p className="font-display text-[19px] leading-snug">Ask me about the report, the conversation or the plan.</p>
+                  <p className="font-display text-[19px] leading-snug">Ask me about the report, the decision or the record.</p>
                   <p className="mt-2 text-[13px] text-ink-2">
-                    I know this account and this guide. I don’t know anything else, and I’ll say so.
+                    I know this scenario and this guide. I don’t know anything else, and I’ll say so.
                   </p>
                 </div>
               )}

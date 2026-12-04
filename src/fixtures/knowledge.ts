@@ -1,71 +1,15 @@
 import type { SourceReference } from '../types';
 
 /**
- * A tiny dated knowledge pack.
+ * A small dated knowledge pack.
  *
- * Official entries are original summaries of pages that were fetched and read on
- * 2026-11-25 while this prototype was built. Synthetic entries are identified as
- * synthetic. An entry with checkedOn: null has no review date and must be shown
- * as "needs review", never as authoritative.
+ * Official entries are original summaries of pages that were read while this
+ * prototype was built, each with the date it was read. Synthetic entries are
+ * identified as synthetic. An entry with checkedOn: null has no review date and
+ * must be shown as "needs review", never as authoritative.
  */
 
-export const KNOWLEDGE_CHECKED_ON = '2026-11-25';
-
 export const SOURCES: SourceReference[] = [
-  {
-    id: 'src-snapshot',
-    kind: 'synthetic-analytics',
-    title: 'Meridian Works usage snapshot',
-    publisher: 'Fieldwork synthetic fixture',
-    summary:
-      'Member-level records for 200 assigned seats, 16 to 22 November 2026 (UTC). Invented for this demo. Not exported from any Claude product.',
-    checkedOn: '2026-11-23',
-    review: 'reviewed',
-    reviewNote: 'Synthetic. The checked date is the fixture snapshot date.',
-  },
-  {
-    id: 'src-sponsor-note',
-    kind: 'synthetic-sponsor',
-    title: 'Sponsor call note, 12 November 2026',
-    publisher: 'Synthetic sponsor context',
-    summary:
-      'Dana Whitfield asked whether Marketing usage is real work or just chatting, and said she wants to see value before any conversation about seats.',
-    checkedOn: '2026-11-12',
-    review: 'reviewed',
-    reviewNote: 'Synthetic. Written for this scenario.',
-  },
-  {
-    id: 'src-sponsor-constraint',
-    kind: 'synthetic-sponsor',
-    title: 'Sponsor statement in the adoption review',
-    publisher: 'Synthetic sponsor context',
-    summary: 'The team repeats campaign briefs. The sticking point is unsupported product claims. Approval stays with the campaign owner.',
-    checkedOn: KNOWLEDGE_CHECKED_ON,
-    review: 'reviewed',
-    reviewNote: 'Synthetic. Scripted for the seller rehearsal.',
-  },
-  {
-    id: 'src-meridian-sources',
-    kind: 'synthetic-customer',
-    title: 'Meridian Works approved source list',
-    publisher: 'Synthetic stand-in for a customer-owned list',
-    summary:
-      'Release notes, an integration catalog, a pricing sheet and event documents used in the practice drafts. In real use the customer supplies this list and the campaign owner decides what counts.',
-    checkedOn: KNOWLEDGE_CHECKED_ON,
-    review: 'reviewed',
-    reviewNote: 'Synthetic. Replace with the customer’s own list before any delivery.',
-  },
-  {
-    id: 'src-smart-report',
-    kind: 'synthetic-analytics',
-    title: 'Meridian Works Smart Report: Marketing',
-    publisher: 'Fieldwork synthetic fixture',
-    summary:
-      'A synthetic report for Marketing covering 26 October to 22 November 2026. Its sections, units and sharing rules follow the documented Smart reports feature. The numbers and session summaries were invented for this demo. Claude did not generate it.',
-    checkedOn: '2026-11-23',
-    review: 'reviewed',
-    reviewNote: 'Synthetic. The checked date is the fixture’s generated date.',
-  },
   {
     id: 'src-smart-reports-doc',
     kind: 'official',
@@ -73,52 +17,41 @@ export const SOURCES: SourceReference[] = [
     publisher: 'Claude Help Center',
     url: 'https://support.claude.com/en/articles/16893491-get-started-with-smart-reports',
     summary:
-      'Smart reports are an Enterprise analytics feature that is off by default. An owner or admin creates one on demand for a team or department and a range of up to 28 days. Claude reads a sample of transcripts in that scope and reports on workstreams, deliverables, task outcomes, pain points, inefficiencies and recommendations, counted in sessions and spend at list price. Reports can be shared, and attribution to individuals is off by default. They are not designed for evaluating individual performance.',
+      'Smart reports are an Enterprise analytics feature that is off by default. An owner or admin creates one on demand for a team or department and a range of up to 28 days. Claude reads a sample of transcripts in that scope and reports on workstreams, task outcomes, pain points, work people are automating and recommendations, counted in sessions and spend at list price. Attribution to individuals is off by default. The article says the reports are not designed for evaluating individual performance or making employment decisions.',
     checkedOn: '2026-11-30',
     review: 'reviewed',
   },
   {
-    id: 'src-usage-analytics',
-    kind: 'official',
-    title: 'View usage analytics for Team and Enterprise plans',
-    publisher: 'Claude Help Center',
-    url: 'https://support.claude.com/en/articles/12883420-view-usage-analytics-for-team-and-enterprise-plans',
+    id: 'src-smart-report',
+    kind: 'synthetic-report',
+    title: 'Larkfield Smart Report: Customer Support',
+    publisher: 'Groundwork synthetic fixture',
     summary:
-      'Owners and admins can open in-product analytics that show who is using Claude by product, adoption and stickiness, Skill and connector use, chat activity such as projects and artifacts, and Cowork sessions. A seller does not see these views unless the customer shares them.',
-    checkedOn: KNOWLEDGE_CHECKED_ON,
+      'A synthetic report for Customer Support covering 2 to 29 November 2026. Its section names, units and attribution setting follow the documented feature. The numbers, labels and session summaries were invented for this demo. Claude did not write it.',
+    checkedOn: '2026-11-30',
     review: 'reviewed',
+    reviewNote: 'Synthetic. The date is the day the fixture says the report was created.',
   },
   {
-    id: 'src-analytics-api',
-    kind: 'official',
-    title: 'Analytics APIs',
-    publisher: 'Claude Platform documentation',
-    url: 'https://platform.claude.com/docs/en/manage-claude/analytics-api',
+    id: 'src-leaders',
+    kind: 'synthetic-context',
+    title: 'What three leaders asked for, week of 30 November 2026',
+    publisher: 'Groundwork synthetic fixture',
     summary:
-      'Two separate APIs exist. The Claude Enterprise Analytics API needs an Analytics API key with the read:analytics scope, and only the organization’s primary owner can create one. Engagement data is a per-day snapshot that usually arrives the next day. Most Chat and Cowork unified activity is reported under its own product value.',
-    checkedOn: KNOWLEDGE_CHECKED_ON,
+      'Three requests about the Support triage workflow, from Sales Operations, IT Helpdesk and Finance, and what the VP Customer Support, the Finance business partner and the Head of Internal Tools each said they need. All of it was written for this scenario.',
+    checkedOn: '2026-12-04',
     review: 'reviewed',
+    reviewNote: 'Synthetic. Written for this scenario.',
   },
   {
-    id: 'src-user-activity',
+    id: 'src-role',
     kind: 'official',
-    title: 'List User Activity',
-    publisher: 'Claude Platform API reference',
-    url: 'https://platform.claude.com/docs/en/api/http/beta/organization/analytics/users/list',
+    title: 'Workforce Transformation Program Manager',
+    publisher: 'Anthropic careers (Greenhouse)',
+    url: 'https://job-boards.greenhouse.io/anthropic/jobs/5497737008',
     summary:
-      'Per-member activity for a UTC day or a date range. Distinct counts over a range are recomputed or approximated and are never a sum of daily values. Some fields can be null, which means unavailable. Rows grouped by RBAC group are not an exclusive partition and can sum above organization totals.',
-    checkedOn: KNOWLEDGE_CHECKED_ON,
-    review: 'reviewed',
-  },
-  {
-    id: 'src-surveys',
-    kind: 'official',
-    title: 'Create surveys for your organization',
-    publisher: 'Claude Help Center',
-    url: 'https://support.claude.com/en/articles/16764057-create-surveys-for-your-organization',
-    summary:
-      'Enterprise owners and admins can run short in-product surveys. Each survey exports as a CSV with one row per response, including the respondent’s email and group, so exports are identifiable. The article does not describe a survey API.',
-    checkedOn: KNOWLEDGE_CHECKED_ON,
+      'The role this concept responds to. A senior People program manager who owns company-wide programs where people, strategy and technology meet. The posting asks for someone who leads cross-team work to a documented decision, builds principles that outlast a change of leadership, clarifies ownership when teams share a problem, works closely with technical teams, uses careful judgment with sensitive information and helps leaders and teams adopt new ways of working.',
+    checkedOn: '2026-12-04',
     review: 'reviewed',
   },
   {
@@ -128,42 +61,16 @@ export const SOURCES: SourceReference[] = [
     publisher: 'anthropics/skills on GitHub',
     url: 'https://github.com/anthropics/skills/blob/main/skills/brand-guidelines/SKILL.md',
     summary:
-      'Lists published brand colours, including the dark, light, light gray, orange and green values that Fieldwork uses as starting points. It names Poppins and Lora as its fonts. Fieldwork uses different typefaces by choice.',
-    checkedOn: KNOWLEDGE_CHECKED_ON,
+      'Lists published brand colours, including the dark, light, light gray, orange and green values that Groundwork uses as starting points. It names Poppins and Lora as its fonts. Groundwork uses different typefaces by choice.',
+    checkedOn: '2026-11-25',
     review: 'reviewed',
-  },
-  {
-    id: 'src-role',
-    kind: 'official',
-    title: 'Head of Enablement Experience & Innovation',
-    publisher: 'Anthropic careers (Greenhouse)',
-    url: 'https://job-boards.greenhouse.io/anthropic/jobs/5461190008',
-    summary:
-      'The role this concept responds to. It asks for Claude-first sales enablement: personalized to each seller’s role, tenure and live deals, delivered in the tools sellers already use and measured by what it changes, including ramp time, win rate and attainment. It also asks for accurate, findable knowledge and clear standards for responsible AI use and data governance.',
-    checkedOn: '2026-12-01',
-    review: 'reviewed',
-    reviewNote:
-      'The original mapping used the posting supplied by Sean. The local design revision was cross-checked against the public listing.',
-  },
-  {
-    id: 'src-field-note',
-    kind: 'unreviewed-note',
-    title: 'Field note: packaging recurring work',
-    publisher: 'Synthetic internal note, undated',
-    summary:
-      'Suggests teams reuse a workflow more often once it is packaged and shared. Written as a plausible internal note for this demo. It has no author, no review date and no evidence behind it.',
-    checkedOn: null,
-    review: 'review-required',
-    reviewNote: 'No review date recorded. Use it to form a question, not to state a fact.',
   },
 ];
 
 export const SOURCE_BY_ID: Record<string, SourceReference> = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
 
 export const SOURCE_KIND_LABEL: Record<SourceReference['kind'], string> = {
-  official: 'Official documentation',
-  'synthetic-sponsor': 'Synthetic sponsor context',
-  'synthetic-customer': 'Synthetic customer material',
-  'synthetic-analytics': 'Synthetic analytics',
-  'unreviewed-note': 'Unreviewed note',
+  official: 'Official page',
+  'synthetic-report': 'Synthetic report',
+  'synthetic-context': 'Synthetic scenario',
 };

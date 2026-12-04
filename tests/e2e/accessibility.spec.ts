@@ -2,98 +2,84 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * Automated accessibility smoke test. axe-core catches a subset of problems
- * (names, roles, contrast, structure). It does not replace testing with a
- * screen reader, which has not been done yet.
+ * Automated accessibility check. axe-core catches a subset of problems (names,
+ * roles, contrast, structure). It does not replace testing with a screen reader,
+ * which has not been done.
  */
 
-async function expectNoSeriousViolations(page: Page, label: string) {
+async function expectNoViolations(page: Page, label: string) {
+  await page.waitForTimeout(450);
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  const serious = results.violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map((v) => `${v.id}: ${v.help} (${v.nodes.length} nodes) ${v.nodes[0]?.target.join(' ')}`);
-  expect(serious, `${label} should have no serious or critical axe violations`).toEqual([]);
+  const found = results.violations.map((v) => `[${v.impact}] ${v.id}: ${v.help} (${v.nodes.length} nodes) ${v.nodes[0]?.target.join(' ')}`);
+  expect(found, `${label} should have no axe violations`).toEqual([]);
 }
 
-test('each view and dialog passes an axe-core check at WCAG 2.1 AA', async ({ page }) => {
+async function sweep(page: Page) {
   await page.goto('/');
   await page.evaluate(() => window.localStorage.clear());
   await page.goto('/');
-  await expect(page.getByTestId('hero-question')).toBeVisible();
-  await page.waitForTimeout(900);
-  await expectNoSeriousViolations(page, 'Welcome');
+  await expect(page.getByTestId('hero-demo')).toBeVisible();
+  await page.waitForTimeout(1600);
+  await expectNoViolations(page, 'Overview');
 
   await page.getByTestId('guide-launcher').click();
-  await page.getByTestId('guide-suggestion-what-is-smart-report').click();
+  await page.getByTestId('guide-suggestion-what-is-groundwork').click();
   await expect(page.getByTestId('guide-answer')).toBeVisible();
-  await page.waitForTimeout(400);
-  await expectNoSeriousViolations(page, 'Guide dock');
+  await expectNoViolations(page, 'Guide dock');
   await page.getByTestId('guide-minimize').click();
 
   await page.getByTestId('start-guide').click();
   await expect(page.getByTestId('smart-report')).toBeVisible();
-  for (const tab of ['outcomes', 'pain-points', 'recommendations', 'workstreams']) {
+  for (const tab of ['automating', 'pain-points', 'recommendations', 'workstreams']) {
     await page.getByTestId(`report-tab-${tab}`).click();
-    await page.waitForTimeout(250);
-    await expectNoSeriousViolations(page, `Smart Report, ${tab}`);
+    await expectNoViolations(page, `Smart Report, ${tab}`);
   }
-  await page.getByTestId('ws-campaign-briefs').click();
-  await page.getByTestId('plan-conversation').click();
-  await expect(page.getByTestId('next-decision')).toBeVisible();
-  await page.getByTestId('rest-toggle').click();
-  await page.waitForTimeout(900);
-  await expectNoSeriousViolations(page, 'Signal');
+  await page.getByTestId('ws-triage').click();
+  await expectNoViolations(page, 'Signal, workstream open');
+  await page.getByTestId('option-by-person').check();
+  await expectNoViolations(page, 'Signal, out-of-bounds choice');
+  await page.getByTestId('option-conversation').check();
+  await expectNoViolations(page, 'Signal, choice made');
 
-  await page.getByTestId('evidence-hyp-finance').click();
-  await expect(page.getByTestId('evidence-drawer')).toBeVisible();
-  await page.waitForTimeout(300);
-  await expectNoSeriousViolations(page, 'Evidence drawer');
-  await page.keyboard.press('Escape');
+  await page.getByTestId('next-frame').click();
+  await expectNoViolations(page, 'Frame');
+  await page.getByTestId('option-ownership').check();
+  await expectNoViolations(page, 'Frame, choice made');
 
-  await page.getByTestId('decision-accept-hyp-marketing').click();
-  await page.getByTestId('nav-rehearsal').click();
-  for (const [step, option] of [
-    ['opening', 'o-observe'],
-    ['firstQuestion', 'q-walkthrough'],
-    ['followUp', 'f-evidence'],
-    ['intervention', 'i-replace'],
-    ['measurement', 'm-returned'],
-  ]) {
-    await page.getByTestId(`option-${option}`).check();
-    await page.getByTestId(`say-${step}`).click();
-  }
-  await expect(page.getByTestId('rehearsal-complete')).toBeVisible();
-  await page.waitForTimeout(400);
-  await expectNoSeriousViolations(page, 'Rehearsal');
+  await page.getByTestId('next-align').click();
+  await expectNoViolations(page, 'Align');
+  await page.getByTestId('option-leave').check();
+  await expectNoViolations(page, 'Align, option with gaps');
+  await page.getByTestId('option-shared').check();
+  await expectNoViolations(page, 'Align, option chosen');
 
-  await page.getByTestId('nav-studio').click();
-  await expect(page.getByTestId('constraint-banner')).toBeVisible();
-  await page.getByTestId('select-lesson-3').click();
-  await expectNoSeriousViolations(page, 'Studio');
+  await page.getByTestId('next-record').click();
+  await expectNoViolations(page, 'Record, draft');
+  await page.getByTestId('option-wiki').check();
+  await expectNoViolations(page, 'Record, with a gap');
+  await page.getByTestId('option-builders-first').check();
+  await expectNoViolations(page, 'Record, ready');
 
-  await page.getByTestId('preview-all-suggestions').click();
-  await expect(page.getByTestId('proposal-dialog')).toBeVisible();
-  await page.waitForTimeout(300);
-  await expectNoSeriousViolations(page, 'Proposal dialog');
-  await page.getByTestId('proposal-apply').click();
+  await page.goto('/?example=worked#/record');
+  await expect(page.getByTestId('example-notice')).toBeVisible();
+  await expectNoViolations(page, 'Worked example');
+}
 
-  await page.getByTestId('switch-preview').click();
-  await page.getByTestId('lesson-nav').getByText('Check claims before handoff').click();
-  await page.getByTestId('choice-claim-c1').check();
-  await page.getByTestId('choice-evidence-e3').check();
-  await page.getByTestId('check-work').click();
-  await expect(page.getByTestId('attempt-feedback')).toBeVisible();
-  await page.waitForTimeout(300);
-  await expectNoSeriousViolations(page, 'Customer preview with feedback');
+test('every screen and state passes an axe-core check at WCAG 2.1 AA', async ({ page }) => {
+  await sweep(page);
 
-  await page.getByTestId('nav-review').click();
-  await expect(page.getByTestId('review-changes')).toBeVisible();
-  for (const part of ['review-practice', 'review-followup', 'review-impact']) await page.getByTestId(`${part}-toggle`).click();
-  await page.waitForTimeout(500);
-  await expectNoSeriousViolations(page, 'Review');
-
+  await page.goto('/');
+  // Let the hero finish drawing, so nothing behind the drawer is still fading in.
+  await page.waitForTimeout(1600);
   await page.getByTestId('open-about').click();
   await expect(page.getByTestId('about-drawer')).toBeVisible();
-  await page.waitForTimeout(300);
-  await expectNoSeriousViolations(page, 'About drawer');
+  await expectNoViolations(page, 'About drawer');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('open-reset').click();
+  await expect(page.getByTestId('reset-dialog')).toBeVisible();
+  await expectNoViolations(page, 'Start-over dialog');
+});
+
+test('the same screens pass on a phone @narrow', async ({ page }) => {
+  await sweep(page);
 });

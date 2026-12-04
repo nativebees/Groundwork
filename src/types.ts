@@ -1,220 +1,39 @@
 /**
- * Fieldwork application schemas.
- *
- * These are app-owned types. They are NOT Anthropic API response schemas and no
- * field here should be read as coming directly from an Anthropic product. A later
- * customer-authorized adapter would normalize permitted observations into these
- * shapes (see src/providers/analytics.ts).
+ * Groundwork's own schemas. None of these is an Anthropic API shape.
+ * Everything a view shows is derived from these types by pure functions in src/rules.
  */
 
-export type ISODate = string; // YYYY-MM-DD
+export type ISODate = string;
 export type ISODateTime = string;
 
+export const STATE_VERSION = 1;
+
 /* ------------------------------------------------------------------ */
-/* Account, seller and evidence                                        */
+/* The four steps and the ground rule each one applies                 */
 /* ------------------------------------------------------------------ */
 
-export type Department = 'Marketing' | 'Finance' | 'Revenue';
-export type CapabilityState = 'available' | 'restricted';
-export type Product = 'chat' | 'projects' | 'skills';
+export type StepId = 'signal' | 'frame' | 'align' | 'record';
 
-export interface ObservationWindow {
-  start: ISODate;
-  end: ISODate;
-  timezone: 'UTC';
-  snapshotDate: ISODate;
-  days: number;
-}
+/** One decision per step. The id names what is being decided. */
+export type DecisionId = 'report-use' | 'framing' | 'option' | 'comms';
 
-/** One synthetic member record for the observation window. */
-export interface MemberRecord {
+export interface GroundRule {
   id: string;
-  department: Department;
-  /** Days with at least one chat message in the window. */
-  activeChatDays: number;
-  /** null means the value is unavailable. It never means zero. */
-  projectUse: boolean | null;
-  /** null means the value is unavailable. It never means zero. */
-  skillUse: boolean | null;
-  capabilities: { projects: CapabilityState; skills: CapabilityState };
-  telemetry: 'sufficient' | 'partial';
-}
-
-export interface SimulatedCrmContext {
-  label: string;
-  /** The synthetic "today" of the scenario. Never the real clock. */
-  asOf: ISODate;
-  /** Where this brief would surface in a seller's existing tools. */
-  surface: string;
-  /** The live deal, in a sentence. One of the three things guidance is tailored to. */
-  dealSituation: string;
-  dealLabel: string;
-  stage: string;
-  renewal: string;
-  nextMeeting: { date: ISODate; title: string };
-  lastCallNote: { date: ISODate; text: string };
-}
-
-export interface AccountContext {
-  id: string;
-  name: string;
-  industry: string;
-  plan: 'Enterprise';
-  synthetic: true;
-  mission: string;
-  expansionCondition: string;
-  sponsor: { name: string; title: string };
-  approvalOwnerRole: string;
-  recurringTask: string;
-  crm: SimulatedCrmContext;
-}
-
-export type SellerProfileId = 'ae-new' | 'csm-experienced';
-
-export interface SellerContext {
-  id: SellerProfileId;
-  role: string;
-  shortRole: string;
-  tenureLabel: string;
-  tenureDays: number;
-  needs: string[];
-}
-
-export type MissingState = 'complete' | 'partial' | 'unavailable';
-
-/** A single measured statement. Keeps everything needed to read it honestly. */
-export interface UsageObservation {
-  id: string;
-  cohortId: string;
-  label: string;
-  product: Product;
-  /** null when the value cannot be read at all. */
-  value: number | null;
-  /** The population the value is counted within, after removing unavailable records. */
-  denominator: number;
-  denominatorLabel: string;
-  window: ObservationWindow;
-  sourceId: string;
-  coverage: { withData: number; unavailable: number };
-  missing: MissingState;
-  missingReason?: string;
-}
-
-export interface Cohort {
-  id: string;
-  department: Department;
-  label: string;
-  assigned: number;
-  active: number;
-  /** Members who meet every eligibility rule for the reuse hypothesis. */
-  eligibleMemberIds: string[];
-  /** Members who look like the pattern but cannot be assessed (restricted or partial data). */
-  blockedMemberIds: string[];
-  segments: CohortSegment[];
-}
-
-export type SegmentKey = 'focus' | 'project' | 'skill' | 'other' | 'inactive' | 'unassessable';
-
-export interface CohortSegment {
-  key: SegmentKey;
-  label: string;
-  count: number;
-}
-
-export type HypothesisKind = 'investigate-repeatable-work' | 'resolve-access' | 'monitor';
-
-export interface LearningNeedHypothesis {
-  id: string;
-  cohortId: string;
-  department: Department;
-  kind: HypothesisKind;
-  priority: 1 | 2 | 3;
+  /** 1 to 4. The rules are applied in this order. */
+  number: number;
+  stepId: StepId;
+  decisionId: DecisionId;
+  /** Short form, used in lists and tags. */
   title: string;
-  /** The observed signal, in words, with its denominator. */
-  signal: string;
-  /** The interpretation. Always shown labeled as a hypothesis. */
+  /** Full sentence, used in the record. */
   statement: string;
-  reason: string;
-  alternativeExplanation: string;
-  missingContext: string;
-  /** A default validation question. Seller-specific wording comes from the coaching provider. */
-  validationQuestion: string;
-  proposedArtifact: string;
-  proposedIntervention: string;
-  observationIds: string[];
-  sourceIds: string[];
 }
 
-/* A synthetic report shaped like the documented Smart reports feature (Analytics > Smart reports). */
+/* ------------------------------------------------------------------ */
+/* Sources                                                             */
+/* ------------------------------------------------------------------ */
 
-export interface SmartReportWorkstream {
-  id: string;
-  label: string;
-  sessions: number;
-  /** Spend at list price, in US dollars. */
-  spendUsd: number;
-}
-
-export interface SmartReportSession {
-  id: string;
-  /** One-paragraph summary. Attribution is off, so no person is named. */
-  summary: string;
-  product: string;
-  date: ISODate;
-  outputType: string;
-  costUsd: number;
-}
-
-export interface SmartReportCount {
-  id: string;
-  label: string;
-  sessions: number;
-  note?: string;
-}
-
-export interface SmartReportRecommendation {
-  id: string;
-  title: string;
-  basis: string;
-  workstreamId?: string;
-}
-
-export interface SmartReport {
-  id: string;
-  synthetic: true;
-  title: string;
-  scope: { kind: 'department'; name: Department };
-  products: string[];
-  period: { start: ISODate; end: ISODate; days: number };
-  generatedOn: ISODate;
-  sharedBy: { name: string; role: string };
-  /** Org-level attribution setting. When off, drilldowns show "User". */
-  attribution: 'off' | 'on';
-  workstreams: SmartReportWorkstream[];
-  deliverables: Array<{ id: string; label: string; count: number }>;
-  outcomes: SmartReportCount[];
-  painPoints: SmartReportCount[];
-  inefficiencies: { sessions: number; spendUsd: number };
-  recommendations: SmartReportRecommendation[];
-  /** Drilldown for the workstream the scenario follows. */
-  focus: {
-    workstreamId: string;
-    outcomes: SmartReportCount[];
-    painPoints: SmartReportCount[];
-    sessions: SmartReportSession[];
-  };
-}
-
-export interface AnalyticsSnapshot {
-  providerId: string;
-  providerLabel: string;
-  synthetic: boolean;
-  window: ObservationWindow;
-  members: MemberRecord[];
-  smartReport: SmartReport;
-}
-
-export type SourceKind = 'official' | 'synthetic-sponsor' | 'synthetic-customer' | 'synthetic-analytics' | 'unreviewed-note';
+export type SourceKind = 'official' | 'synthetic-report' | 'synthetic-context';
 
 export interface SourceReference {
   id: string;
@@ -230,329 +49,206 @@ export interface SourceReference {
   reviewNote?: string;
 }
 
-export type DecisionKind = 'accept' | 'adapt' | 'dismiss';
-
-/** The seller's recorded call on a recommendation. */
-export interface ReviewDecision {
-  recommendationId: string;
-  decision: DecisionKind;
-  /** The intervention or reason chosen when adapting or dismissing. */
-  choiceId: string | null;
-  note: string;
-  sellerProfileId: SellerProfileId;
-  at: ISODateTime;
-}
-
 /* ------------------------------------------------------------------ */
-/* Learning program                                                    */
+/* The synthetic Smart Report                                          */
 /* ------------------------------------------------------------------ */
 
-export type BlockKind = 'explanation' | 'worked-example' | 'guided-practice' | 'decision-check' | 'source-reference' | 'transfer-task';
-
-export interface LessonBlock {
+export interface SmartReportWorkstream {
   id: string;
-  kind: BlockKind;
-  body: string;
+  label: string;
+  sessions: number;
+  /** Spend at list price, in US dollars. */
+  spendUsd: number;
 }
 
-export type AssessmentTemplateId =
-  'context-pack' | 'workflow-sequence' | 'instruction-package' | 'claim-check' | 'approval-gate' | 'transfer-brief';
-
-export interface AssessmentBinding {
-  templateId: AssessmentTemplateId;
-  version: number;
-  /** 'custom-needs-review' means the typed rules must not be run or award criteria. */
-  status: 'mapped' | 'custom-needs-review';
-  /** Set when a person reviewed the mapping after a freeform edit. */
-  reviewedAt?: ISODateTime;
+export interface SmartReportCount {
+  id: string;
+  label: string;
+  sessions: number;
+  note?: string;
 }
 
-export interface Lesson {
-  id: string;
-  templateId: string;
-  title: string;
-  objective: string;
-  durationMin: number;
-  blocks: LessonBlock[];
-  /** Assessed requirement: what the learner must do. */
-  practice: string;
-  /** Assessed requirement: what shows it was done. */
-  evidence: string;
-  assessment: AssessmentBinding;
-  sourceIds: string[];
-  /** The last text the scoring mapping was aligned to. Used to detect freeform edits. */
-  aligned: { objective: string; practice: string; evidence: string };
-  objectiveReview: 'aligned' | 'needs-review';
-  /** Set when a lesson was added or changed because of the customer's constraint. */
-  revisedFor?: 'customer-constraint';
+/** A workstream where people have turned a repeated task into a saved workflow. */
+export interface SmartReportAutomation {
+  workstreamId: string;
+  description: string;
+  /** Sessions in the workstream that started from the saved workflow. */
+  reusedSessions: number;
 }
 
-export interface ProgramModule {
+export interface SmartReportSession {
   id: string;
-  title: string;
+  /** Attribution is off, so no person is named. */
   summary: string;
-  lessonIds: string[];
+  product: string;
+  date: ISODate;
+  outputType: string;
+  costUsd: number;
 }
 
-export interface LearningProgram {
+export interface SmartReportRecommendation {
   id: string;
   title: string;
-  audience: string;
-  goal: string;
-  reviewOwner: string;
-  modules: ProgramModule[];
-  lessons: Record<string, Lesson>;
+  basis: string;
+  workstreamId?: string;
 }
 
-export interface LessonTemplate {
+export interface SmartReport {
   id: string;
+  synthetic: true;
   title: string;
-  summary: string;
-  leadKind: BlockKind;
-  objective: string;
-  durationMin: number;
-  blocks: Array<Omit<LessonBlock, 'id'>>;
-  practice: string;
-  evidence: string;
-  assessment: { templateId: AssessmentTemplateId; version: number };
-  sourceIds: string[];
+  scope: { kind: 'department'; name: string };
+  products: string[];
+  period: { start: ISODate; end: ISODate; days: number };
+  generatedOn: ISODate;
+  sharedBy: { name: string; role: string };
+  /** When off, drilldowns show "User" in place of a name. */
+  attribution: 'off' | 'on';
+  workstreams: SmartReportWorkstream[];
+  automations: SmartReportAutomation[];
+  painPoints: SmartReportCount[];
+  recommendations: SmartReportRecommendation[];
+  /** Drilldown for the workstream the scenario follows. */
+  focus: {
+    workstreamId: string;
+    outcomes: SmartReportCount[];
+    /** Sessions done in one pass, split by whether they started from the saved workflow. */
+    onePass: { withWorkflow: number; withoutWorkflow: number };
+    painPoints: SmartReportCount[];
+    sessions: SmartReportSession[];
+  };
 }
 
 /* ------------------------------------------------------------------ */
-/* Typed assessments                                                   */
+/* The scenario                                                        */
 /* ------------------------------------------------------------------ */
 
-export interface ExerciseOption {
+export type LeaderId = 'support' | 'finance' | 'tools';
+
+export interface Leader {
+  id: LeaderId;
+  name: string;
+  role: string;
+  /** How they like to work, in a few words. */
+  style: string;
+  /** What they said this week. */
+  ask: string;
+  /** What they need before they will agree. */
+  needs: string;
+}
+
+/** A request that reached the program manager this week. */
+export interface Ask {
   id: string;
-  label: string;
-}
-
-export type ExercisePart =
-  | { id: string; type: 'order'; prompt: string; items: ExerciseOption[]; initialOrder: string[] }
-  | { id: string; type: 'pick-one'; prompt: string; options: ExerciseOption[] }
-  | { id: string; type: 'pick-many'; prompt: string; options: ExerciseOption[] };
-
-/** Versioned, declarative scoring rules. Evaluated by src/rules/scoring.ts. */
-export type CriterionRule =
-  | {
-      type: 'sequence';
-      partId: string;
-      /** Item ids that must appear in this relative order. */
-      order: string[];
-      pass: string;
-      fail: string;
-    }
-  | {
-      type: 'choice';
-      partId: string;
-      correct: string;
-      pass: string;
-      explain: Record<string, string>;
-    }
-  | {
-      type: 'set';
-      partId: string;
-      required: string[];
-      forbidden: string[];
-      pass: string;
-      missing: Record<string, string>;
-      wrong: Record<string, string>;
-    };
-
-export interface Criterion {
-  id: string;
-  label: string;
-  rule: CriterionRule;
-  /** A nudge shown after a miss. It points at the reasoning without giving the answer. */
-  hint: string;
-}
-
-export interface ExerciseScenario {
-  title: string;
-  note: string;
-  draft?: string[];
-  sources?: string[];
-}
-
-export interface AssessmentVersion {
-  templateId: AssessmentTemplateId;
-  version: number;
-  /** Stable identifier for the rule set, for example "claim-check@1". */
-  rulesId: string;
-  title: string;
-  scenario?: ExerciseScenario;
-  parts: ExercisePart[];
-  criteria: Criterion[];
-}
-
-export type AttemptResponse = Record<string, string | string[]>;
-
-export interface CriterionResult {
-  criterionId: string;
-  label: string;
-  met: boolean;
-  explanation: string;
-}
-
-export interface PracticeAttempt {
-  id: string;
-  lessonId: string;
-  lessonTitle: string;
-  /** The rule set this attempt was scored against. null for unscored practice. */
-  rulesId: string | null;
-  scored: boolean;
-  response: AttemptResponse;
-  results: CriterionResult[];
-  n: number;
-  at: ISODateTime;
-}
-
-/* ------------------------------------------------------------------ */
-/* Seller rehearsal                                                    */
-/* ------------------------------------------------------------------ */
-
-export type RehearsalStepId = 'opening' | 'firstQuestion' | 'followUp' | 'intervention' | 'measurement';
-
-export type RehearsalFlag = 'expansion-promise' | 'removes-approval';
-
-export interface RehearsalOption {
-  id: string;
-  /** What the seller says. */
+  from: string;
+  team: string;
   text: string;
-  /** Short description used when feedback cites the choice. */
-  short: string;
-  points: 0 | 1 | 2 | Record<SellerProfileId, 0 | 1 | 2>;
-  /** The sponsor's reply. */
-  reply: string;
-  why: string;
-  profileNote?: Partial<Record<SellerProfileId, string>>;
-  /** If set, the option is only offered to these profiles. */
-  onlyFor?: SellerProfileId[];
-  flags?: RehearsalFlag[];
 }
 
-export interface RehearsalStep {
-  id: RehearsalStepId;
-  turn: 1 | 2;
-  phase: 'initial' | 'revised';
-  heading: string;
-  prompt: string;
-  criterionId: SellerCriterionId;
-  options: RehearsalOption[];
-}
+export type Verdict = 'keeps' | 'gap' | 'out-of-bounds';
 
-export interface RehearsalState {
-  choices: Record<RehearsalStepId, string | null>;
-  reflection: string;
-}
-
-export type SellerCriterionId =
-  'observation-vs-assumption' | 'diagnostic-question' | 'intervention-fit' | 'accuracy-and-approval' | 'next-measurement';
-
-export interface SellerCriterionResult {
-  id: SellerCriterionId;
+export interface ChoiceOption {
+  id: string;
   label: string;
-  points: 0 | 1 | 2;
-  max: 2;
-  status: 'not-yet' | 'scored';
-  /** Sentences citing the selected choices and actual program state. */
-  evidence: string[];
-}
-
-/* ------------------------------------------------------------------ */
-/* Revision, proposals and state                                       */
-/* ------------------------------------------------------------------ */
-
-export type SuggestionId = 's-claims' | 's-workflow' | 's-transfer' | 's-goal';
-export type SuggestionStatus = 'applied' | 'pending' | 'dismissed' | 'not-applicable';
-
-export interface ConstraintSuggestion {
-  id: SuggestionId;
-  title: string;
-  why: string;
-  status: SuggestionStatus;
-  lessonIds: string[];
-}
-
-export interface RevisionEntry {
-  id: string;
-  at: ISODateTime;
-  kind: 'constraint' | 'tailoring' | 'review';
-  summary: string;
-  reason: string;
-  lessonIds: string[];
-  suggestionId?: SuggestionId;
-}
-
-/** A previewed change. Nothing is applied until the author accepts it. */
-export interface Proposal {
-  id: string;
-  kind: 'constraint' | 'tailoring';
-  title: string;
-  reason: string;
-  nextProgram: LearningProgram;
-  idsUsed: number;
-  lessonIds: string[];
-  suggestionId?: SuggestionId;
-  selectLessonId?: string;
-  /** One log entry per distinct reason, so each change can be traced to why it was made. */
-  logEntries?: Array<{ summary: string; reason: string; lessonIds: string[]; suggestionId?: SuggestionId }>;
-}
-
-export interface FieldChange {
-  field: string;
-  before: string;
-  after: string;
-}
-
-export type ProgramChange =
-  | { type: 'meta'; field: string; before: string; after: string }
-  | { type: 'lesson-added'; lessonId: string; title: string; where: string }
-  | { type: 'lesson-removed'; lessonId: string; title: string; where: string }
-  | { type: 'lesson-replaced'; lessonId: string; removedId: string; before: string; after: string; where: string }
-  | { type: 'lesson-moved'; lessonId: string; title: string; from: string; to: string }
-  | { type: 'lesson-edited'; lessonId: string; title: string; fields: FieldChange[] }
-  | {
-      type: 'assessment-changed';
-      lessonId: string;
-      title: string;
-      before: string;
-      after: string;
-      criteriaAdded: string[];
-      criteriaRemoved: string[];
-    };
-
-export interface PrototypeEvent {
-  id: string;
-  at: ISODateTime;
-  type: string;
+  /** Extra detail under the label, where the option needs it. */
   detail?: string;
+  verdict: Verdict;
+  /** Why this choice keeps or breaks the ground rule. Shown once it is chosen. */
+  feedback: string;
 }
 
-export interface RemovedLesson {
-  lesson: Lesson;
-  moduleId: string;
-  index: number;
+export interface Decision {
+  id: DecisionId;
+  stepId: StepId;
+  ruleId: string;
+  prompt: string;
+  options: ChoiceOption[];
 }
 
-export const STATE_VERSION = 1;
+export interface OwnerRow {
+  part: string;
+  owner: string;
+  /** False when nobody owns this part under the option. */
+  owned: boolean;
+}
+
+export interface Tradeoff {
+  id: 'speed' | 'resilience' | 'teams' | 'builders';
+  label: string;
+}
+
+/** The ownership options compared in step 3. Keyed by the option id in the decision. */
+export interface OwnershipOption {
+  id: string;
+  owners: OwnerRow[];
+  tradeoffs: Record<Tradeoff['id'], string>;
+  reactions: Record<LeaderId, { signs: boolean; says: string }>;
+}
+
+/* ------------------------------------------------------------------ */
+/* Visitor state                                                       */
+/* ------------------------------------------------------------------ */
+
+export interface LocalEvent {
+  id: string;
+  type: 'workstream-opened' | 'choice-made';
+  at: ISODateTime;
+  detail: string;
+}
 
 export interface AppState {
   version: typeof STATE_VERSION;
-  sellerProfileId: SellerProfileId;
-  decisions: Record<string, ReviewDecision>;
-  rehearsal: RehearsalState;
-  /** Set once, the first time the sponsor reveals the constraint. */
-  constraint: { revealedAt: ISODateTime } | null;
-  program: LearningProgram;
-  /** Snapshot of the program at the moment the constraint was revealed. */
-  programAtReveal: LearningProgram | null;
-  dismissedSuggestions: SuggestionId[];
-  revisionLog: RevisionEntry[];
-  attempts: PracticeAttempt[];
-  events: PrototypeEvent[];
-  selectedLessonId: string | null;
-  lastRemoved: RemovedLesson | null;
-  /** Monotonic counter for stable ids. */
+  /** The workstream opened in the report, if any. */
+  openedWorkstream: string | null;
+  choices: Record<DecisionId, string | null>;
+  events: LocalEvent[];
   counter: number;
+}
+
+/* ------------------------------------------------------------------ */
+/* The decision record                                                 */
+/* ------------------------------------------------------------------ */
+
+export type RuleStatus = 'kept' | 'broken' | 'open';
+
+export interface RuleCheck {
+  rule: GroundRule;
+  status: RuleStatus;
+  /** What the visitor chose, or null while the step is open. */
+  chosen: string | null;
+  /** Why the rule is kept or broken. */
+  note: string;
+}
+
+export interface RecordSection<T> {
+  /** null while the step behind it is open. */
+  value: T | null;
+  /** Set when the choice behind the section breaks its ground rule. */
+  gap: string | null;
+}
+
+export interface DecisionRecord {
+  title: string;
+  company: string;
+  preparedFor: { name: string; role: string };
+  preparedBy: string;
+  /** The meeting where the recommendation is decided. */
+  decisionDate: ISODate;
+  status: 'ready' | 'draft';
+  evidence: {
+    shows: string;
+    cannotShow: string;
+    use: RecordSection<string>;
+  };
+  question: RecordSection<string>;
+  recommendation: RecordSection<{ label: string; summary: string }>;
+  owners: OwnerRow[];
+  notDecidedHere: string[];
+  hearing: RecordSection<string>;
+  revisit: string[];
+  checks: Array<{ when: string; check: string }>;
+  openQuestions: string[];
+  rules: RuleCheck[];
+  kept: number;
+  total: number;
 }

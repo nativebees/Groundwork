@@ -1,157 +1,60 @@
 import { describe, expect, it } from 'vitest';
-import { MEMBERS } from '../fixtures/members';
-import { TEMPLATE_IDS } from '../fixtures/lessons';
-import { summarizeCohorts, summarizeOrganization } from '../rules/analytics';
-import { lessonProgress, programProgress } from '../rules/learner';
-import { listLessons } from '../rules/program';
-import { buildHypotheses } from '../rules/recommendations';
-import { proposeVerificationStep } from '../rules/tailoring';
-import { ACCOUNT } from '../fixtures/account';
-import { BEST_AE_PATH, fresh, run, snapshotOf } from '../test/helpers';
-import { createInitialState, PRIMARY_RECOMMENDATION_ID } from './reducer';
+import { STRONG_CHOICES } from '../fixtures/decisions';
+import type { DecisionId } from '../types';
+import { createInitialState, reducer } from './reducer';
 
-const titles = (s: ReturnType<typeof fresh>) => listLessons(s.program).map((l) => l.lesson.title);
+const AT = '2026-12-04T10:00:00.000Z';
 
-describe('state transitions', () => {
-  it('captures the initial recommendation and locks it once the constraint is revealed', () => {
-    let s = run(fresh(), {
-      type: 'decision/record',
-      recommendationId: PRIMARY_RECOMMENDATION_ID,
-      decision: 'accept',
-      choiceId: null,
-      note: '',
-    });
-    expect(s.decisions[PRIMARY_RECOMMENDATION_ID].decision).toBe('accept');
-    expect(s.decisions[PRIMARY_RECOMMENDATION_ID].sellerProfileId).toBe('ae-new');
-
-    s = run(
-      s,
-      { type: 'rehearsal/choose', stepId: 'opening', optionId: 'o-observe' },
-      { type: 'rehearsal/choose', stepId: 'firstQuestion', optionId: 'q-time' },
-    );
-    expect(s.constraint).not.toBeNull();
-    expect(s.programAtReveal).toEqual(createInitialState().program);
-
-    const after = run(s, {
-      type: 'decision/record',
-      recommendationId: PRIMARY_RECOMMENDATION_ID,
-      decision: 'dismiss',
-      choiceId: null,
-      note: '',
-    });
-    expect(after.decisions[PRIMARY_RECOMMENDATION_ID].decision).toBe('accept');
+describe('reducer', () => {
+  it('starts with nothing opened and nothing chosen', () => {
+    const state = createInitialState();
+    expect(state.openedWorkstream).toBeNull();
+    expect(Object.values(state.choices)).toEqual([null, null, null, null]);
+    expect(state.events).toEqual([]);
   });
 
-  it('a recorded rehearsal choice stands until restart, and restart keeps the constraint', () => {
-    let s = run(fresh(), { type: 'rehearsal/choose', stepId: 'opening', optionId: 'o-expand' });
-    s = run(s, { type: 'rehearsal/choose', stepId: 'opening', optionId: 'o-observe' });
-    expect(s.rehearsal.choices.opening).toBe('o-expand');
-    s = run(s, { type: 'rehearsal/choose', stepId: 'firstQuestion', optionId: 'q-walkthrough' }, { type: 'rehearsal/restart' });
-    expect(s.rehearsal.choices.opening).toBeNull();
-    expect(s.constraint).not.toBeNull();
+  it('records the workstream that was opened, once', () => {
+    const opened = reducer(createInitialState(), { type: 'signal/open', workstreamId: 'triage' }, AT);
+    expect(opened.openedWorkstream).toBe('triage');
+    expect(opened.events).toEqual([{ id: 'event-1', type: 'workstream-opened', at: AT, detail: 'triage' }]);
+    expect(reducer(opened, { type: 'signal/open', workstreamId: 'triage' }, AT)).toBe(opened);
   });
 
-  it('add, reorder, edit, duplicate and remove with undo all change the single program', () => {
-    let s = run(fresh(), { type: 'program/add', templateId: TEMPLATE_IDS.claims, moduleId: 'module-2', index: 0 });
-    expect(titles(s)[2]).toBe('Check claims before handoff');
-    expect(s.selectedLessonId).toBe('lesson-5');
-
-    s = run(s, { type: 'program/step', lessonId: 'lesson-5', direction: 1 });
-    expect(titles(s)[3]).toBe('Check claims before handoff');
-
-    s = run(s, { type: 'program/reorder', flat: ['lesson-2', 'lesson-1', 'divider:module-2', 'lesson-3', 'lesson-5', 'lesson-4'] });
-    expect(titles(s).slice(0, 2)).toEqual(['Map a reviewable workflow', 'Create a reusable campaign-brief context']);
-
-    s = run(s, { type: 'program/updateLesson', lessonId: 'lesson-1', patch: { title: 'Save the brief context' } });
-    expect(s.program.lessons['lesson-1'].title).toBe('Save the brief context');
-
-    s = run(s, { type: 'program/remove', lessonId: 'lesson-3' });
-    expect(titles(s)).not.toContain('Package a repeatable instruction');
-    expect(s.lastRemoved?.lesson.id).toBe('lesson-3');
-    s = run(s, { type: 'program/undoRemove' });
-    expect(titles(s)).toContain('Package a repeatable instruction');
-    expect(s.lastRemoved).toBeNull();
+  it('records a choice and lets it be changed', () => {
+    const first = reducer(createInitialState(), { type: 'choice/set', decisionId: 'framing', optionId: 'rollout' }, AT);
+    expect(first.choices.framing).toBe('rollout');
+    const second = reducer(first, { type: 'choice/set', decisionId: 'framing', optionId: 'ownership' }, AT);
+    expect(second.choices.framing).toBe('ownership');
+    expect(second.events.map((e) => e.detail)).toEqual(['framing:rollout', 'framing:ownership']);
+    expect(reducer(second, { type: 'choice/set', decisionId: 'framing', optionId: 'ownership' }, AT)).toBe(second);
   });
 
-  it('reset returns to the default demo', () => {
-    const s = run(fresh(), ...BEST_AE_PATH, { type: 'program/remove', lessonId: 'lesson-1' }, { type: 'state/reset' });
-    expect(s).toEqual(createInitialState());
-  });
-});
-
-describe('learner attempts', () => {
-  it('a failed attempt is kept, explains the criterion and a retry can succeed', () => {
-    let s = run(fresh(), { type: 'program/add', templateId: TEMPLATE_IDS.claims, moduleId: 'module-2', index: 0 });
-    s = run(s, { type: 'attempt/record', lessonId: 'lesson-5', response: { claim: 'c4', evidence: 'e4' } });
-    let progress = lessonProgress(s.program.lessons['lesson-5'], s.attempts);
-    expect(progress.status).toBe('attempted');
-    expect(progress.demonstrated).toBe(0);
-    expect(s.attempts[0].results[0].explanation).toMatch(/pricing sheet/);
-
-    s = run(s, { type: 'attempt/record', lessonId: 'lesson-5', response: { claim: 'c2', evidence: 'e1' } });
-    progress = lessonProgress(s.program.lessons['lesson-5'], s.attempts);
-    expect(s.attempts.map((a) => a.n)).toEqual([1, 2]);
-    expect(progress.status).toBe('demonstrated');
-    expect(progress.demonstrated).toBe(2);
+  it('ignores an option that does not belong to the decision', () => {
+    const state = createInitialState();
+    expect(reducer(state, { type: 'choice/set', decisionId: 'framing', optionId: 'shared' }, AT)).toBe(state);
+    expect(reducer(state, { type: 'choice/set', decisionId: 'nonsense' as DecisionId, optionId: 'shared' }, AT)).toBe(state);
   });
 
-  it('attempts stay recorded against their rule version when the assessment changes', () => {
-    let s = run(fresh(), { type: 'attempt/record', lessonId: 'lesson-2', response: { steps: ['context', 'draft', 'review', 'share'] } });
-    expect(lessonProgress(s.program.lessons['lesson-2'], s.attempts).status).toBe('demonstrated');
-
-    const result = proposeVerificationStep(s.program, 'lesson-2', { account: ACCOUNT, constraintKnown: true });
-    if (!result.ok) throw new Error(result.reason);
-    s = run(s, { type: 'program/applyProposal', proposal: result.proposal });
-
-    const progress = lessonProgress(s.program.lessons['lesson-2'], s.attempts);
-    expect(progress.rulesId).toBe('workflow-sequence@2');
-    expect(progress.demonstrated).toBe(0);
-    expect(progress.status).toBe('attempted');
-    expect(progress.earlier).toHaveLength(1);
-    expect(progress.earlier[0].rulesId).toBe('workflow-sequence@1');
+  it('gives the same state for the same actions', () => {
+    const run = () =>
+      (Object.entries(STRONG_CHOICES) as Array<[DecisionId, string]>).reduce(
+        (s, [decisionId, optionId]) => reducer(s, { type: 'choice/set', decisionId, optionId }, AT),
+        createInitialState(),
+      );
+    expect(run()).toEqual(run());
   });
 
-  it('typed rules never run against custom content', () => {
-    let s = run(fresh(), { type: 'program/updateLesson', lessonId: 'lesson-1', patch: { practice: 'Write a limerick.' } });
-    expect(s.program.lessons['lesson-1'].assessment.status).toBe('custom-needs-review');
-    s = run(s, { type: 'attempt/record', lessonId: 'lesson-1', response: { sort: ['audience', 'descriptions', 'template'] } });
-    expect(s.attempts).toHaveLength(0);
-    s = run(s, { type: 'attempt/unscored', lessonId: 'lesson-1' });
-    expect(s.attempts[0]).toMatchObject({ scored: false, rulesId: null, results: [] });
-    const progress = lessonProgress(s.program.lessons['lesson-1'], s.attempts);
-    expect(progress).toMatchObject({ status: 'needs-review', attempted: true, demonstrated: 0 });
-
-    s = run(s, { type: 'assessment/resolve', lessonId: 'lesson-1', mode: 'restore' });
-    expect(s.program.lessons['lesson-1'].assessment.status).toBe('mapped');
-    expect(s.revisionLog[s.revisionLog.length - 1].kind).toBe('review');
+  it('keeps the local log short', () => {
+    let state = createInitialState();
+    for (let i = 0; i < 60; i += 1) {
+      state = reducer(state, { type: 'choice/set', decisionId: 'comms', optionId: i % 2 === 0 ? 'wiki' : 'all-hands' }, AT);
+    }
+    expect(state.events).toHaveLength(40);
+    expect(state.counter).toBe(60);
   });
 
-  it('completion and demonstrated criteria are separate numbers', () => {
-    const s = run(fresh(), { type: 'attempt/record', lessonId: 'lesson-1', response: { sort: ['date'] } });
-    const p = programProgress(s.program, s.attempts);
-    expect(p.attempted).toBe(1);
-    expect(p.criteriaDemonstrated).toBe(0);
-    expect(p.criteriaTotal).toBe(9);
-  });
-});
-
-describe('practice never changes customer metrics', () => {
-  it('adoption figures and hypotheses are identical before and after a full journey', () => {
-    const before = {
-      org: summarizeOrganization(MEMBERS),
-      cohorts: summarizeCohorts(MEMBERS),
-      hypotheses: buildHypotheses(snapshotOf()),
-      members: JSON.stringify(MEMBERS),
-    };
-    run(
-      fresh(),
-      ...BEST_AE_PATH,
-      { type: 'attempt/record', lessonId: 'lesson-1', response: { sort: ['audience', 'descriptions', 'template'] } },
-      { type: 'attempt/record', lessonId: 'lesson-2', response: { steps: ['context', 'draft', 'review', 'share'] } },
-    );
-    expect(summarizeOrganization(MEMBERS)).toEqual(before.org);
-    expect(summarizeCohorts(MEMBERS)).toEqual(before.cohorts);
-    expect(buildHypotheses(snapshotOf())).toEqual(before.hypotheses);
-    expect(JSON.stringify(MEMBERS)).toBe(before.members);
+  it('resets to the starting state', () => {
+    const chosen = reducer(createInitialState(), { type: 'choice/set', decisionId: 'option', optionId: 'shared' }, AT);
+    expect(reducer(chosen, { type: 'state/reset' }, AT)).toEqual(createInitialState());
   });
 });

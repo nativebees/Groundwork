@@ -1,12 +1,12 @@
-// Run from the project root after npm ci, npm run build and npx playwright install chromium.
-// node scripts/verify-pages.mjs                       # Temporary local preview
-// node scripts/verify-pages.mjs <full Pages URL>      # Existing deployment
+// Run from the project root after npm ci and npm run build.
+// node scripts/verify-pages.mjs                       # Temporary local preview under the Pages path
+// node scripts/verify-pages.mjs <full Pages URL>      # An existing deployment
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chromium, expect } from '@playwright/test';
 import { preview } from 'vite';
 
-const prefix = '/Fieldwork-LMS/';
+const prefix = '/Groundwork/';
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 let server;
 let browser;
@@ -31,12 +31,12 @@ try {
 
   browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-  // A release check should not be counted as a reviewer visiting the application.
+  // A release check should not be counted as a visit.
   await page.addInitScript(() => Object.defineProperty(navigator, 'doNotTrack', { value: '1' }));
   const failures = [];
   const assets = new Set();
   page.on('pageerror', (error) => failures.push(error.message));
-  page.on('requestfailed', (request) => failures.push(`${request.url()} — ${request.failure()?.errorText}`));
+  page.on('requestfailed', (request) => failures.push(`${request.url()} failed: ${request.failure()?.errorText}`));
   page.on('response', (response) => {
     const url = new URL(response.url());
     if (url.origin !== base.origin) return;
@@ -45,50 +45,54 @@ try {
   });
 
   const home = await page.goto(base.href);
-  assert.ok(home?.ok(), `Home page returned ${home?.status()}`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Field overview');
-  const cover = page.locator('.field-cover-art');
-  await cover.evaluate((img) => img.decode());
-  assert.ok(await cover.evaluate((img) => img.naturalWidth > 0), 'Cover illustration should decode.');
-  for (const family of ['Newsreader Variable', 'Instrument Sans Variable', 'IBM Plex Mono']) {
-    const faces = await page.evaluate(async (family) => (await document.fonts.load(`16px "${family}"`)).length, family);
+  assert.ok(home?.ok(), `Overview returned ${home?.status()}`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Turn a shared problem into a decision that holds.');
+  await expect(page).toHaveTitle(/Groundwork/);
+  for (const family of ['Newsreader Variable', 'Instrument Sans Variable']) {
+    const faces = await page.evaluate(async (name) => (await document.fonts.load(`16px "${name}"`)).length, family);
     assert.ok(faces > 0, `Expected the bundled font ${family} to load.`);
   }
 
+  // A visitor makes one choice of their own.
   await page.getByTestId('start-guide').click();
-  const csm = page.getByTestId('profile-switch').getByRole('radio', { name: /Experienced CSM/ });
-  await csm.check();
+  await page.getByTestId('ws-triage').click();
+  await page.getByTestId('option-forward').check();
   await page.getByTestId('nav-home').click();
-  await page.getByRole('link', { name: 'View worked example' }).click();
-  await expect(page).toHaveURL(new URL('?example=worked#/review', base).href);
-  await expect(page.getByTestId('review-changes')).toContainText('Check claims before handoff');
+
+  // The worked example opens the finished record and survives a reload.
+  await page.getByTestId('open-example').click();
+  await expect(page).toHaveURL(new URL('?example=worked#/record', base).href);
+  await expect(page.getByTestId('rules-kept')).toHaveText('4 of 4 kept');
+  await expect(page.getByTestId('record')).toContainText('One home, named owners');
   await page.reload();
   await expect(page.getByRole('complementary', { name: 'Worked example' })).toBeVisible();
-  await expect(page.getByTestId('review-initial')).toContainText('piloted with one campaign team');
+  await expect(page.getByTestId('rules-kept')).toHaveText('4 of 4 kept');
 
-  await page.getByRole('link', { name: 'Return to my workspace' }).click();
+  // Leaving it returns to the visitor's own run, unchanged.
+  await page.getByRole('link', { name: 'Return to my own run' }).click();
   await expect(page).toHaveURL(new URL('#/', base).href);
-  await page.getByTestId('nav-account').click();
-  await expect(csm).toBeChecked();
-  await page.getByTestId('nav-review').click();
-  await expect(page.getByTestId('review-initial')).not.toContainText('piloted with one campaign team');
+  await page.getByTestId('nav-signal').click();
+  await expect(page.getByTestId('option-forward')).toBeChecked();
+  await page.getByTestId('nav-record').click();
+  await expect(page.getByTestId('rules-kept')).toHaveText('0 of 4 kept');
 
-  const deepLink = new URL('#/preview/lesson-2', base);
+  // A direct link to a step survives a reload.
+  const deepLink = new URL('#/align', base);
   await page.goto(deepLink.href);
-  await expect(page.getByTestId('preview-lesson-title')).toHaveText('Map a reviewable workflow');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bring three leaders to one option.');
   await page.reload();
   await expect(page).toHaveURL(deepLink.href);
-  await expect(page.getByTestId('preview-lesson-title')).toHaveText('Map a reviewable workflow');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bring three leaders to one option.');
 
   for (const path of assets) assert.ok(path.startsWith(base.pathname), `Unexpected root-relative asset: ${path}`);
-  for (const extension of ['.js', '.css', '.woff2', 'san-jacinto.webp']) {
+  for (const extension of ['.js', '.css', '.woff2']) {
     assert.ok(
       [...assets].some((path) => path.endsWith(extension)),
       `Missing network response for ${extension}`,
     );
   }
   assert.deepEqual(failures, [], 'Browser errors or failed requests');
-  console.log(`Passed ${base.href} — ${assets.size} scoped assets, worked example, restored workspace and deep-link reload.`);
+  console.log(`Passed ${base.href} with ${assets.size} scoped assets: overview, worked example, restored run and deep-link reload.`);
 } finally {
   await Promise.all([browser?.close(), server?.close()]);
 }

@@ -1,6 +1,8 @@
 import { useId, type ReactNode } from 'react';
 import { cn } from '../lib/cn';
-import type { PipState } from '../providers/coaching';
+
+/** What Pip is doing. The dock uses 'ready' and 'considering'. */
+export type PipState = 'ready' | 'considering' | 'nudge' | 'done';
 
 /**
  * Pip, the practice guide.

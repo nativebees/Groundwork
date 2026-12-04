@@ -1,5 +1,6 @@
-import { ACCOUNT } from './account';
-import type { SellerProfileId } from '../types';
+import { formatDate } from '../lib/format';
+import type { ViewId } from '../lib/router';
+import { DECIDER } from './company';
 
 /**
  * The guide's answer set. In this build the dock answers from these reviewed
@@ -7,18 +8,15 @@ import type { SellerProfileId } from '../types';
  * an honest "I don't have that" with the questions it can answer.
  */
 
-export type GuideView = 'home' | 'account' | 'rehearsal' | 'studio' | 'preview' | 'review';
+export type GuideView = ViewId;
 
 export interface GuideContext {
   view: GuideView;
-  sellerId: SellerProfileId;
-  constraintKnown: boolean;
-  decisionRecorded: boolean;
-  programChanges: number;
-  rubricPoints: number;
-  rubricMax: number;
-  /** The discovery question the coaching provider suggests for this seller. */
-  suggestedQuestion: string;
+  /** Choices made so far, out of four. */
+  made: number;
+  /** Ground rules the choices keep. */
+  kept: number;
+  total: number;
 }
 
 export interface GuideEntry {
@@ -30,199 +28,218 @@ export interface GuideEntry {
   sourceIds: string[];
 }
 
-const SPONSOR = ACCOUNT.sponsor.name.split(' ')[0];
+const DECIDER_FIRST = DECIDER.name.split(' ')[0];
 
 export const GUIDE_ENTRIES: GuideEntry[] = [
   {
-    id: 'what-is-fieldwork',
-    question: 'What is Fieldwork for?',
-    keywords: ['fieldwork', 'purpose', 'tool', 'guide', 'for', 'about', 'does'],
+    id: 'what-is-groundwork',
+    question: 'What is Groundwork for?',
+    keywords: ['groundwork', 'purpose', 'tool', 'guide', 'for', 'about', 'does', 'prototype'],
     views: ['home'],
     answer: () => [
-      'Fieldwork takes you from a customer’s Smart Report to a discovery question, a tailored enablement plan and a way to show the work got better.',
-      'The idea behind it is simple. Customers who can see their own teams doing better work with Claude renew and grow. So the seller’s job is to help them get there, starting with a useful conversation.',
+      'Groundwork is a short guide for people program work that crosses teams. It starts from a signal in a Claude Smart Report and ends with a one-page decision record.',
+      'The record says what was asked, who decides, who owns each part and what the people affected are told. The test is whether a new leader could pick it up without you in the room.',
     ],
     sourceIds: [],
   },
   {
+    id: 'role',
+    question: 'Which role is this built for?',
+    keywords: ['role', 'job', 'posting', 'position', 'workforce', 'transformation', 'manager', 'anthropic', 'hiring', 'recruiter', 'built'],
+    views: ['home'],
+    answer: () => [
+      'Workforce Transformation Program Manager at Anthropic, a senior People program role. The posting asks for someone who leads cross-team work to a documented decision, builds principles that outlast a change of leadership and thinks early about the people a decision affects.',
+      'Groundwork shows one such decision, from signal to record. It is an independent concept by Sean Gillespie. It is not an Anthropic product, and it does not describe how Anthropic works.',
+    ],
+    sourceIds: ['src-role'],
+  },
+  {
     id: 'what-is-smart-report',
     question: 'What is a Smart Report?',
-    keywords: ['smart', 'report', 'reports', 'analytics', 'feature', 'dashboard', 'workstream', 'workstreams'],
-    views: ['home', 'account'],
+    keywords: ['smart', 'report', 'reports', 'analytics', 'feature', 'dashboard', 'workstream', 'workstreams', 'sessions'],
+    views: ['home', 'signal'],
     answer: () => [
-      'Smart reports are an analytics feature on Claude Enterprise plans. An owner or admin creates one for a team or department and a range of up to 28 days. Claude reads a sample of transcripts in that scope and reports on the work getting done, what it costs at list price, where sessions hit friction and which repeated patterns are worth packaging as shared skills.',
-      'The report in this demo is synthetic. Its sections and units follow the help article. The numbers, session summaries and layout are Fieldwork’s own.',
+      'Smart reports are an analytics feature on Claude Enterprise plans. An owner or admin creates one for a team or department and a range of up to 28 days. Claude reads a sample of transcripts in that scope and reports on the work getting done, what it costs at list price and where sessions hit friction.',
+      'The report in this demo is synthetic. Its section names and units follow the help article. The numbers, the session summaries and the layout are Groundwork’s own.',
     ],
     sourceIds: ['src-smart-reports-doc', 'src-smart-report'],
   },
   {
-    id: 'how-to-get-one',
-    question: 'How would I get a customer’s Smart Report?',
-    keywords: ['get', 'access', 'share', 'shared', 'see', 'obtain', 'permission', 'customer', 'owner', 'admin', 'request'],
-    views: ['account'],
+    id: 'report-limits',
+    question: 'Why can’t the report settle the roles question?',
+    keywords: [
+      'roles',
+      'role',
+      'headcount',
+      'staffing',
+      'hire',
+      'hiring',
+      'cut',
+      'jobs',
+      'employment',
+      'evaluate',
+      'performance',
+      'individual',
+      'settle',
+      'cant',
+      'cannot',
+    ],
+    views: ['signal', 'frame'],
     answer: () => [
-      'You don’t have one by default. The feature is off until the customer’s owner turns it on, and only their owners, admins and delegated leads can create or view a report.',
-      'The customer chooses to share it with you, and attribution to individuals stays off unless they decide otherwise. Asking for it is a useful discovery move in itself. It tells you whether your champion has the access and the appetite to look at the work.',
+      'The help article says Smart reports are not designed for evaluating individual performance or making employment decisions. The report also counts sessions. It says nothing about workload, service quality or what the two roles would do.',
+      'So the roles question gets its own route: February planning, with evidence gathered for that purpose. Hana gets a date, which is what lets her wait.',
     ],
     sourceIds: ['src-smart-reports-doc'],
   },
   {
-    id: 'what-it-cannot-tell',
-    question: 'What can’t this report tell me?',
-    keywords: ['cannot', 'cant', 'limit', 'limits', 'limitation', 'missing', 'trust', 'reliable', 'accurate', 'accuracy', 'wrong', 'tell'],
-    views: ['account'],
+    id: 'automating',
+    question: 'What does “Automating their own work” mean?',
+    keywords: ['automating', 'automate', 'automation', 'automated', 'own', 'work', 'saved', 'workflow', 'section', 'mean'],
+    views: ['signal'],
     answer: () => [
-      'It counts sessions and spend. It can show that campaign briefs are reworked often. It cannot say why a brief was sent back, who sent it back or what good looks like to this customer.',
-      'It is built from a sample of transcripts, and it is not designed for judging individual people. Read every finding as a reason to ask a question.',
+      'It is one of the section names in the Smart reports help article. In this demo it lists workstreams where people start from a saved workflow and no longer type the task out each time.',
+      'The section name is real. What it contains here was invented for the scenario, so read the layout as an illustration.',
     ],
     sourceIds: ['src-smart-reports-doc', 'src-smart-report'],
   },
   {
-    id: 'why-hypothesis',
-    question: 'Why is this a hypothesis and not a diagnosis?',
-    keywords: ['hypothesis', 'diagnosis', 'assume', 'assumption', 'gap', 'skill', 'why', 'prove', 'conclude'],
-    views: ['account'],
+    id: 'framing',
+    question: 'What makes a good framing?',
+    keywords: ['framing', 'frame', 'question', 'problem', 'define', 'statement', 'good', 'ambiguous', 'ambiguity'],
+    views: ['frame'],
     answer: () => [
-      'Because the data shows a pattern, and a pattern has more than one explanation. A repeated workflow might be waste. It might also be the right way to do that job.',
-      'If you walk in with a diagnosis, the customer has to defend their team. If you walk in with a hypothesis, they correct you, and the correction is the discovery.',
+      'Three tests. One named person can decide it. It covers every ask on the table, so no team is left to solve its part alone. And the people affected are inside the question.',
+      'A framing that opens with a rollout skips the decision. A framing about the two open roles makes an employment decision from a usage report.',
     ],
-    sourceIds: ['src-smart-report'],
+    sourceIds: [],
   },
   {
-    id: 'what-to-ask',
-    question: `What should I ask ${SPONSOR} first?`,
-    keywords: ['ask', 'question', 'discovery', 'first', 'open', 'opening', 'say', 'start', 'conversation', 'dana'],
-    views: ['account', 'rehearsal'],
-    answer: (ctx) => [
-      `Start with this: “${ctx.suggestedQuestion}”`,
-      ctx.sellerId === 'ae-new'
-        ? 'It asks about a real, recent piece of work and where it broke. Early in a role, that habit matters more than any pitch: state what you saw, then ask.'
-        : 'It gets the sponsor to define the pass mark before the pilot starts. With your history on the account, you can afford to ask for a commitment.',
-    ],
-    sourceIds: ['src-sponsor-note'],
-  },
-  {
-    id: 'why-not-pitch',
-    question: 'The report recommends a shared skill. Why not pitch that?',
-    keywords: ['pitch', 'recommend', 'recommends', 'recommendation', 'skill', 'sell', 'propose', 'solution', 'just', 'package'],
-    views: ['account', 'studio'],
+    id: 'not-decider',
+    question: 'Why isn’t the program manager deciding?',
+    keywords: ['decide', 'decides', 'decider', 'deciding', 'decision', 'maker', 'authority', 'who', 'imani', 'final', 'recommend'],
+    views: ['frame', 'align'],
     answer: () => [
-      'Because the report sees the pattern and not the pain. It knows briefs repeat. It does not know what the campaign owner rejects.',
-      'Prescribing before discovery is the fastest way to solve the wrong problem. Bring the recommendation as a question, let the customer tell you what is in the way, then shape the plan around that. A plan built on their words is one they will run.',
+      'The decision crosses three teams and changes people’s work, and none of those teams reports to you. Your job is to make it easy to decide well: one question, the options, what each leader needs and a recommendation.',
+      `${DECIDER_FIRST} decides on ${formatDate(DECIDER.date)}. The record says so in writing, which is part of what lets the decision hold when a leader changes.`,
     ],
-    sourceIds: ['src-smart-report', 'src-sponsor-constraint'],
+    sourceIds: [],
   },
   {
-    id: 'expansion',
-    question: 'When is it right to talk about more seats?',
-    keywords: ['expansion', 'expand', 'seat', 'seats', 'upsell', 'upgrade', 'renewal', 'grow', 'growth', 'more', 'license', 'licenses'],
-    views: ['rehearsal', 'review'],
+    id: 'resist-process',
+    question: 'How do you bring along a leader who resists process?',
+    keywords: ['resist', 'resists', 'process', 'marcus', 'support', 'pushback', 'bureaucracy', 'forms', 'leader', 'bring', 'along'],
+    views: ['align'],
     answer: () => [
-      'After the customer has seen a result they chose themselves. Agree one measure before the work starts, show that it moved, and the expansion conversation becomes their idea.',
-      `${SPONSOR} said it plainly on the last call: value before any conversation about seats. Activity is not value, so an active-seat number does not earn that conversation.`,
+      'Give Marcus less paper and more say. The record is one page, his team keeps the triage rules and approves changes, and nothing new lands on his managers.',
+      'What he resists is process that takes judgement away from his team. This option keeps the judgement there, in writing.',
     ],
-    sourceIds: ['src-sponsor-note'],
+    sourceIds: ['src-leaders'],
   },
   {
-    id: 'what-changed',
-    question: `What changed after ${SPONSOR}’s answer?`,
-    keywords: ['changed', 'change', 'constraint', 'answer', 'said', 'revise', 'revised', 'program', 'plan', 'why', 'different'],
-    views: ['studio', 'preview', 'review'],
-    answer: (ctx) =>
-      ctx.constraintKnown
-        ? [
-            `${SPONSOR} said the team repeats campaign briefs, but the sticking point is unsupported product claims, and approval has to stay with the campaign owner.`,
-            `So the plan moves from “package the pattern” to “check the claims and keep the owner’s approval”. ${
-              ctx.programChanges > 0
-                ? `The program has ${ctx.programChanges} ${ctx.programChanges === 1 ? 'change' : 'changes'} since she said it. The review lists each one with its reason.`
-                : 'The program has not been changed yet. The studio shows the suggested changes, and each one opens as a preview first.'
-            }`,
-          ]
-        : [
-            'You have not heard it yet. Rehearse the conversation and ask your first question. What the customer says will change the plan.',
-          ],
-    sourceIds: ['src-sponsor-constraint'],
+    id: 'wants-process',
+    question: 'And a leader who wants a lot of process?',
+    keywords: ['wants', 'lot', 'much', 'process', 'hana', 'finance', 'reporting', 'model', 'plan', 'planning', 'checkpoint'],
+    views: ['align'],
+    answer: () => [
+      'Give Hana a date and a method. The staffing question goes to February planning with evidence collected for it, and she gets two dated checks before then.',
+      'She asks for process because she has nothing to plan against. A dated commitment does that job with far less of it.',
+    ],
+    sourceIds: ['src-leaders'],
   },
   {
-    id: 'score',
-    question: 'How is my practice scored?',
-    keywords: ['score', 'scored', 'scoring', 'points', 'rubric', 'criteria', 'grade', 'graded', 'seven', 'ten', 'marks'],
-    views: ['rehearsal', 'review'],
-    answer: (ctx) => [
-      `You are at ${ctx.rubricPoints} of ${ctx.rubricMax}. Five criteria, two points each, read from the choices you make and from the program you actually build.`,
-      'Two of the five look at the program itself. Good answers in the conversation top out at seven, and the rest arrives when the plan reflects what the customer said. Anything you type in your own words is kept for you and never scored.',
+    id: 'technical',
+    question: 'What does the technical team need from you?',
+    keywords: [
+      'technical',
+      'engineering',
+      'tools',
+      'dev',
+      'build',
+      'requirements',
+      'done',
+      'definition',
+      'host',
+      'internal',
+      'team',
+      'need',
+    ],
+    views: ['align'],
+    answer: () => [
+      'A definition of done in plain words, a named approver and a list of what each team needs. Dev can host the workflow. He cannot guess what good triage means in Support, Sales and IT.',
+      'You don’t need to know how it is built. You need to ask what he has to know before he starts, and get those answers written down.',
+    ],
+    sourceIds: ['src-leaders'],
+  },
+  {
+    id: 'hard-message',
+    question: 'How do you tell Finance the roles question waits?',
+    keywords: ['tell', 'hard', 'message', 'no', 'wait', 'waits', 'finance', 'hana', 'credibility', 'pushback', 'difficult'],
+    views: ['record'],
+    answer: () => [
+      'Say it plainly and give the route in the same breath. The report will not be used to decide the two roles. That question goes to February planning, and here is what will be gathered for it.',
+      'A clear no with a date and a method keeps your credibility. A vague “later” spends it.',
+    ],
+    sourceIds: [],
+  },
+  {
+    id: 'record-why',
+    question: 'Why write a decision record at all?',
+    keywords: ['record', 'write', 'written', 'document', 'documented', 'why', 'page', 'handover', 'outlast', 'stick', 'holds'],
+    views: ['record'],
+    answer: () => [
+      'A decision made in a meeting lasts as long as the people in the room remember it the same way. A record survives a reorganisation, a new leader and a quarter of other priorities.',
+      'This one also says what would reopen the decision. That stops it being argued again each time someone new arrives, and it stops it outliving its reasons.',
     ],
     sourceIds: [],
   },
   {
     id: 'measure',
-    question: 'How would we know this worked?',
+    question: 'How would you know the decision held?',
     keywords: [
       'measure',
       'measured',
-      'measurement',
-      'impact',
-      'ramp',
-      'win',
-      'rate',
-      'attainment',
-      'proof',
-      'value',
-      'roi',
+      'know',
+      'held',
+      'hold',
       'worked',
       'success',
-      'know',
+      'check',
+      'checks',
+      'outcome',
+      'result',
+      'evidence',
+      'days',
     ],
-    views: ['review'],
-    answer: () => [
-      'In four steps, each one harder to fake than the last: the guidance gets used before real meetings, the seller behaves differently in the room, the customer’s own measure moves, and then ramp time, win rate and attainment follow.',
-      'None of that is measured here. The review marks every one of them as proposed, and it leaves completion and satisfaction off the list on purpose.',
-    ],
-    sourceIds: [],
-  },
-  {
-    id: 'studio-help',
-    question: 'How do I change the program?',
-    keywords: ['drag', 'move', 'add', 'remove', 'lesson', 'lessons', 'edit', 'studio', 'reorder', 'keyboard', 'build', 'how'],
-    views: ['studio'],
-    answer: () => [
-      'Drag a lesson from the library into the journey, or use its plus button. Drag a lesson by its handle to reorder it, or use the arrow buttons. Select a lesson to edit it on the right.',
-      'Suggested changes always open as a preview. Nothing replaces your work until you apply it, and a removed lesson can be brought back with Undo.',
+    views: ['record'],
+    answer: (ctx) => [
+      'Three checks, all proposed. At day 30, Sales and IT run the shared version and the copies are gone. At day 90, a change to the rules has gone through the named approver, and Marcus has asked the two coordinators what changed for them.',
+      ctx.made === ctx.total
+        ? `Your record keeps ${ctx.kept} of ${ctx.total} ground rules. None of the checks has been measured. Groundwork is a scripted demo, and it claims no outcome.`
+        : 'None of this has been measured. Groundwork is a scripted demo, and it claims no outcome.',
     ],
     sourceIds: [],
-  },
-  {
-    id: 'finance',
-    question: 'Why does Finance say “check access first”?',
-    keywords: ['finance', 'access', 'restricted', 'permission', 'permissions', 'unavailable', 'check'],
-    views: ['account'],
-    answer: () => [
-      'Skills are restricted for Finance in this scenario, so “no Skill use” cannot be observed there. An unavailable value is not a zero.',
-      'People cannot use what they have not been given. Find out whether the restriction is deliberate and who owns it before anyone suggests training.',
-    ],
-    sourceIds: ['src-snapshot', 'src-analytics-api'],
   },
   {
     id: 'is-this-claude',
     question: 'Is this Claude answering?',
     keywords: ['claude', 'ai', 'model', 'real', 'live', 'chatbot', 'bot', 'who', 'pip', 'you', 'llm', 'answering'],
-    views: ['home', 'account', 'rehearsal', 'studio', 'preview', 'review'],
+    views: ['frame', 'record'],
     answer: () => [
-      'No. In this build I answer from a fixed set of reviewed answers, and anything you type is matched to the closest one. Nothing you type leaves your browser.',
-      'The dock is built to take a live Claude connection: a server-side route that holds the key and grounds each answer in the same sources cited here. That needs an account and a budget, so it stays off until the author adds it. When it is on, this label changes and says so.',
+      'No. These answers come from a fixed set written and reviewed for this demo. When a question has no reviewed answer, I say so.',
+      'A live version would send your question to a server route that calls Claude with the sources shown here. That route is not built, and nothing you type leaves this browser.',
     ],
     sourceIds: [],
   },
   {
     id: 'synthetic',
     question: 'What here is real?',
-    keywords: ['real', 'synthetic', 'fake', 'data', 'simulated', 'demo', 'true', 'made', 'invented', 'actual'],
-    views: ['home', 'preview'],
+    keywords: ['real', 'synthetic', 'fake', 'data', 'simulated', 'demo', 'true', 'made', 'invented', 'actual', 'larkfield'],
+    views: ['home', 'signal'],
     answer: () => [
-      'The product feature is real: Smart reports exist, and the help article is cited. Meridian Works, its people, its report and every number are invented.',
-      'The coaching is scripted, and no outcome is claimed. “How this works” in the header has the full list.',
+      'Smart reports are a real Claude Enterprise feature, and the role posting is real. Larkfield, its people, the report and every number are invented.',
+      'The guidance is scripted. The same choices always give the same record.',
     ],
-    sourceIds: ['src-smart-reports-doc'],
+    sourceIds: ['src-smart-reports-doc', 'src-role'],
   },
 ];
 

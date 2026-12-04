@@ -1,39 +1,60 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { StepId } from '../types';
 
 /**
- * Hash navigation. Direct links such as #/studio survive a reload on any static
- * host with no server configuration. The URL identifies a view, not a visitor's
- * local edits.
+ * Hash navigation. Direct links such as #/align survive a reload on any static
+ * host with no server configuration. The URL identifies a step, not a visitor's choices.
  */
 
-export type ViewId = 'home' | 'account' | 'rehearsal' | 'studio' | 'preview' | 'review';
+export type ViewId = 'home' | StepId;
 
-/** The five steps of the guide. The welcome page ('home') sits in front of them. */
-export const VIEWS: Array<{ id: Exclude<ViewId, 'home'>; label: string; step: number; summary: string }> = [
-  { id: 'account', label: 'Signal', step: 1, summary: 'Read the Smart Report and pick the signal worth a conversation.' },
-  { id: 'rehearsal', label: 'Rehearse', step: 2, summary: 'Practise discovery with a scripted sponsor. The customer changes the brief.' },
-  { id: 'studio', label: 'Build', step: 3, summary: 'Shape an enablement plan around what the customer told you.' },
-  { id: 'preview', label: 'Preview', step: 4, summary: 'See the plan as the customer’s team will, and try the practice.' },
-  { id: 'review', label: 'Prove', step: 5, summary: 'Compare before and after, and set the measures that show it worked.' },
+/** The four steps of the guide. The overview ('home') sits in front of them. */
+export const STEPS: Array<{ id: StepId; label: string; step: number; action: string; summary: string }> = [
+  {
+    id: 'signal',
+    label: 'Signal',
+    step: 1,
+    action: 'Read what changed',
+    summary: 'Open the Smart Report and find the work that is changing.',
+  },
+  {
+    id: 'frame',
+    label: 'Frame',
+    step: 2,
+    action: 'Name the decision',
+    summary: 'Turn three asks into one question that one person can decide.',
+  },
+  {
+    id: 'align',
+    label: 'Align',
+    step: 3,
+    action: 'Bring the leaders along',
+    summary: 'Weigh three options with three leaders who want different things.',
+  },
+  {
+    id: 'record',
+    label: 'Record',
+    step: 4,
+    action: 'Write it so it holds',
+    summary: 'Leave one page a new leader could pick up without you.',
+  },
 ];
 
 export interface Route {
   view: ViewId;
-  param: string | null;
 }
 
 export function parseHash(hash: string): Route {
-  const [, view, param] = hash.replace(/^#/, '').split('/');
-  const known = VIEWS.find((v) => v.id === view);
-  return { view: known ? known.id : 'home', param: known && param ? decodeURIComponent(param) : null };
+  const [, view] = hash.replace(/^#/, '').split('/');
+  const known = STEPS.find((s) => s.id === view);
+  return { view: known ? known.id : 'home' };
 }
 
-export function hrefFor(view: ViewId, param?: string | null): string {
-  if (view === 'home') return '#/';
-  return `#/${view}${param ? `/${encodeURIComponent(param)}` : ''}`;
+export function hrefFor(view: ViewId): string {
+  return view === 'home' ? '#/' : `#/${view}`;
 }
 
-export function useHashRoute(): { route: Route; navigate: (view: ViewId, param?: string | null) => void } {
+export function useHashRoute(): { route: Route; navigate: (view: ViewId) => void } {
   const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
 
   useEffect(() => {
@@ -42,8 +63,8 @@ export function useHashRoute(): { route: Route; navigate: (view: ViewId, param?:
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
 
-  const navigate = useCallback((view: ViewId, param?: string | null) => {
-    const next = hrefFor(view, param);
+  const navigate = useCallback((view: ViewId) => {
+    const next = hrefFor(view);
     if (window.location.hash === next) return;
     window.location.hash = next;
   }, []);

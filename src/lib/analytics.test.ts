@@ -15,18 +15,18 @@ describe('analyticsStatus', () => {
   });
 
   it('is off on local addresses', () => {
-    expect(analyticsStatus('fieldwork', { hostname: 'localhost', doNotTrack: false }).enabled).toBe(false);
-    expect(analyticsStatus('fieldwork', { hostname: '127.0.0.1', doNotTrack: false }).enabled).toBe(false);
+    expect(analyticsStatus('groundwork', { hostname: 'localhost', doNotTrack: false }).enabled).toBe(false);
+    expect(analyticsStatus('groundwork', { hostname: '127.0.0.1', doNotTrack: false }).enabled).toBe(false);
   });
 
   it('respects Do Not Track and Global Privacy Control', () => {
-    const status = analyticsStatus('fieldwork', { ...live, doNotTrack: true });
+    const status = analyticsStatus('groundwork', { ...live, doNotTrack: true });
     expect(status.enabled).toBe(false);
     expect(status.reason).toContain('asked not to be tracked');
   });
 
   it('is on for a configured code on a public host', () => {
-    expect(analyticsStatus('fieldwork', live)).toEqual({
+    expect(analyticsStatus('groundwork', live)).toEqual({
       enabled: true,
       reason: 'Visits are counted with GoatCounter. No cookies are set.',
     });

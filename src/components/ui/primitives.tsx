@@ -1,8 +1,7 @@
-import { useId, useRef, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
-import { CircleAlert, CircleCheck, CircleDashed, ExternalLink } from 'lucide-react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { CircleAlert, ExternalLink } from 'lucide-react';
 import { SOURCE_BY_ID, SOURCE_KIND_LABEL } from '../../fixtures/knowledge';
 import { cn } from '../../lib/cn';
-import type { CheckStatus } from '../../rules/program';
 
 /* ------------------------------------------------------------------ */
 /* Buttons                                                             */
@@ -57,7 +56,7 @@ interface LinkButtonProps {
   testId?: string;
 }
 
-/** An in-app link styled as a button. Used for moving between journey steps. */
+/** An in-app link styled as a button. Used for moving between steps. */
 export function LinkButton({ href, variant = 'secondary', size = 'md', icon, iconAfter, className, children, testId }: LinkButtonProps) {
   return (
     <a href={href} data-testid={testId} className={cn(BUTTON_BASE, BUTTON_VARIANT[variant], BUTTON_SIZE[size], 'no-underline', className)}>
@@ -130,134 +129,6 @@ export function Tag({
       )}
     >
       {children}
-    </span>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Segmented control (radio group semantics)                           */
-/* ------------------------------------------------------------------ */
-
-interface SegmentedProps<T extends string> {
-  label: string;
-  value: T;
-  options: Array<{ value: T; label: string; hint?: string }>;
-  onChange: (value: T) => void;
-  size?: 'sm' | 'md';
-  testId?: string;
-}
-
-export function Segmented<T extends string>({ label, value, options, onChange, size = 'md', testId }: SegmentedProps<T>) {
-  const refs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  const onKeyDown = (event: KeyboardEvent, index: number) => {
-    const delta =
-      event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
-    if (!delta) return;
-    event.preventDefault();
-    const next = (index + delta + options.length) % options.length;
-    onChange(options[next].value);
-    refs.current[next]?.focus();
-  };
-
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      data-testid={testId}
-      className="inline-flex max-w-full rounded-full border border-rule-strong bg-surface p-[3px]"
-    >
-      {options.map((option, index) => {
-        const selected = option.value === value;
-        return (
-          <button
-            key={option.value}
-            ref={(el) => {
-              refs.current[index] = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(option.value)}
-            onKeyDown={(event) => onKeyDown(event, index)}
-            className={cn(
-              'flex min-w-0 flex-col items-start rounded-full text-left transition-[background-color,color,box-shadow] duration-150',
-              size === 'sm' ? 'px-3 py-1' : 'px-4 py-1.5',
-              selected ? 'bg-paper text-ink shadow-paper' : 'text-ink-2 hover:text-ink',
-            )}
-          >
-            <span className={cn('font-semibold leading-tight', size === 'sm' ? 'text-[12.5px]' : 'text-[13px]')}>{option.label}</span>
-            {option.hint && <span className="text-[11.5px] leading-tight text-ink-2">{option.hint}</span>}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Form field                                                          */
-/* ------------------------------------------------------------------ */
-
-interface FieldProps {
-  label: string;
-  hint?: ReactNode;
-  error?: string | null;
-  children: (props: { id: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }) => ReactNode;
-  className?: string;
-  aside?: ReactNode;
-}
-
-export function Field({ label, hint, error, children, className, aside }: FieldProps) {
-  const id = useId();
-  const hintId = `${id}-hint`;
-  const errorId = `${id}-error`;
-  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ') || undefined;
-  return (
-    <div className={cn('flex flex-col gap-1', className)}>
-      <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="text-[12px] font-semibold text-ink">
-          {label}
-        </label>
-        {aside}
-      </div>
-      {children({ id, 'aria-describedby': describedBy, 'aria-invalid': error ? true : undefined })}
-      {hint && (
-        <p id={hintId} className="text-[11.5px] leading-snug text-ink-2">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={errorId} role="alert" className="flex items-start gap-1 text-[11.5px] leading-snug font-medium text-terracotta-deep">
-          <CircleAlert size={13} className="mt-px shrink-0" aria-hidden="true" />
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Status marks. Always icon plus words, never colour alone.           */
-/* ------------------------------------------------------------------ */
-
-const STATUS_STYLE: Record<CheckStatus, { icon: ReactNode; className: string; word: string }> = {
-  ok: { icon: <CircleCheck size={14} aria-hidden="true" />, className: 'text-sage-deep', word: 'Present' },
-  missing: { icon: <CircleDashed size={14} aria-hidden="true" />, className: 'text-terracotta-deep', word: 'Missing' },
-  review: { icon: <CircleAlert size={14} aria-hidden="true" />, className: 'text-ochre-deep', word: 'Needs review' },
-};
-
-export function StatusMark({ status, label, note }: { status: CheckStatus; label: string; note?: string }) {
-  const style = STATUS_STYLE[status];
-  return (
-    <span className={cn('inline-flex items-start gap-1.5 text-[12.5px] leading-snug', style.className)}>
-      <span className="mt-[2px] shrink-0">{style.icon}</span>
-      <span>
-        <span className="font-semibold">{label}</span>
-        <span className="sr-only">: {style.word}.</span>
-        {note && <span className="text-ink-2"> {note}</span>}
-      </span>
     </span>
   );
 }
