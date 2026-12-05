@@ -168,7 +168,7 @@ export function GuideDock({ view, children }: { view: GuideView; children: React
             >
               {messages.length === 0 && (
                 <div className="reveal text-[14px] leading-relaxed">
-                  <p className="font-display text-[19px] leading-snug">Ask me about the report, the decision or the record.</p>
+                  <p className="font-display text-[19px] leading-snug">Ask me about the programs, the decision or what follows it.</p>
                   <p className="mt-2 text-[13px] text-ink-2">
                     I know this scenario and this guide. I don’t know anything else, and I’ll say so.
                   </p>
@@ -288,10 +288,11 @@ export function GuideDock({ view, children }: { view: GuideView; children: React
             onClick={() => setOpen(true)}
             aria-expanded={false}
             data-testid="guide-launcher"
-            className="group pointer-events-auto flex items-center gap-2 rounded-full border border-rule-strong bg-paper py-1.5 pr-4 pl-1.5 shadow-float transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-glow"
+            className="group pointer-events-auto flex items-center gap-2 rounded-full border border-rule-strong bg-paper p-1.5 shadow-float transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-glow sm:pr-4"
           >
             <Pip size={40} decorative idle />
-            <span className="text-left leading-tight">
+            {/* On a phone the launcher is the mascot alone, so it covers as little of the page as it can. Its name is still read out. */}
+            <span className="sr-only text-left leading-tight sm:not-sr-only">
               <span className="block text-[13.5px] font-semibold">Ask the guide</span>
               <span className="block text-[11px] text-ink-2">{provider.label}</span>
             </span>

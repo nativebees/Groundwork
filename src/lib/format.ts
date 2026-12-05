@@ -11,6 +11,25 @@ export function formatDate(isoDate: string): string {
   return `${d} ${MONTHS[m - 1]} ${y}`;
 }
 
+/** "11 Dec" from an ISO date, for places where the year is already clear. */
+export function formatDayMonth(isoDate: string): string {
+  const { m, d } = parts(isoDate);
+  return `${d} ${MONTHS[m - 1]}`;
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "Mon" from an ISO date. Worked out in UTC, so it never depends on the visitor's clock. */
+export function formatWeekday(isoDate: string): string {
+  return WEEKDAYS[new Date(Date.UTC(...ymd(isoDate))).getUTCDay()];
+}
+
+/** The ISO date a number of days after another. */
+export function addDays(isoDate: string, days: number): string {
+  const [y, m, d] = ymd(isoDate);
+  return new Date(Date.UTC(y, m, d + days)).toISOString().slice(0, 10);
+}
+
 /** "16–22 Nov 2026" for a range inside one month, otherwise both dates in full. */
 export function formatDateRange(start: string, end: string): string {
   const a = parts(start);

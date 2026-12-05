@@ -15,6 +15,11 @@ const BOUNDARIES: Array<{ what: string; status: string; detail: string }> = [
     detail: 'The company does not exist. Every name, quote, date and number was invented for this demo.',
   },
   {
+    what: 'The four programs, their order and the week ahead',
+    status: 'Synthetic',
+    detail: 'Invented for the portfolio. One program can be worked through. The other three are summaries.',
+  },
+  {
     what: 'The Smart Report',
     status: 'Synthetic',
     detail:
@@ -31,9 +36,15 @@ const BOUNDARIES: Array<{ what: string; status: string; detail: string }> = [
     detail: 'Pip answers from a fixed, reviewed set and says when it has no answer. Nothing you type is sent anywhere.',
   },
   {
-    what: 'The checks at day 30 and day 90',
+    what: 'The adoption plan and its messages',
+    status: 'Drafts',
+    detail: 'Fixed text written for this scenario. Nobody has received a message, and no team has adopted anything.',
+  },
+  {
+    what: 'The measures',
     status: 'Proposed',
-    detail: 'A plan for what to look at later. Nothing has been measured, and no outcome is claimed.',
+    detail:
+      'Baselines come from the synthetic report and the scenario. What each later read should show is a proposal. Nothing after go-live has been measured, and no outcome is claimed.',
   },
 ];
 
@@ -56,6 +67,10 @@ export function AboutDrawer({ open, onClose }: { open: boolean; onClose: () => v
         <p className="text-[14px] leading-relaxed">
           Groundwork is a working prototype with scripted guidance. It is an independent portfolio concept by Sean Gillespie about one idea:
           work that crosses teams gets decided when someone turns it into one question, one decider and one page.
+        </p>
+        <p className="mt-2 text-[14px] leading-relaxed">
+          It has four views. The portfolio holds four programs in the order they need attention. The program view works one of them from a
+          Smart Report to a decision record. The adoption plan and the measures show what follows the decision.
         </p>
         <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
           It is not an Anthropic product and does not describe Anthropic’s internal systems.
@@ -123,11 +138,11 @@ export function AboutDrawer({ open, onClose }: { open: boolean; onClose: () => v
           {save.mode === 'local'
             ? 'Your choices are saved in this browser only, so a refresh keeps your place.'
             : 'Browser storage is blocked here, so your choices are held in memory and end when this tab closes.'}{' '}
-          There is no account and no database. The record downloads as a local file.
+          There is no account and no database. The record and the adoption plan download as local files.
         </p>
         <p className="mt-2 text-[13.5px] leading-relaxed" data-testid="visit-analytics">
           {visits.enabled
-            ? 'Page visits are counted with GoatCounter, which sets no cookies and builds no profile. Only the name of the step you open is sent. Nothing you choose or type is included.'
+            ? 'Page visits are counted with GoatCounter, which sets no cookies and builds no profile. Only the name of the view you open is sent. Nothing you choose or type is included.'
             : `No visit analytics are running in this copy. ${visits.reason}`}
         </p>
         <p className="meta mt-2">
@@ -152,7 +167,8 @@ export function AboutDrawer({ open, onClose }: { open: boolean; onClose: () => v
         <p className="text-[13.5px] leading-relaxed">
           Product direction and the choice of role: Sean Gillespie. Scenario, copy and implementation: Claude Code, working from the role
           posting and Sean’s brief. Groundwork is a fork of Fieldwork, an earlier concept by Sean, and reuses its design tokens, guide dock
-          and report rules. No user testing or reviewer feedback has been recorded yet.
+          and report rules. The portfolio, the adoption plan, the measures and the banner were added after Sean reviewed the first version.
+          No testing with anyone else has been recorded yet.
         </p>
       </Section>
     </Modal>

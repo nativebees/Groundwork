@@ -45,15 +45,19 @@ try {
   });
 
   const home = await page.goto(base.href);
-  assert.ok(home?.ok(), `Overview returned ${home?.status()}`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Turn a shared problem into a decision that holds.');
+  assert.ok(home?.ok(), `Portfolio returned ${home?.status()}`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Turn shared problems into decisions that hold.');
+  await expect(page.getByTestId('board').getByRole('heading', { level: 3 })).toHaveCount(4);
+  await expect(page.getByTestId('program-stage-triage')).toHaveText('At Signal, stage 1 of 6');
   await expect(page).toHaveTitle(/Groundwork/);
   for (const family of ['Newsreader Variable', 'Instrument Sans Variable']) {
     const faces = await page.evaluate(async (name) => (await document.fonts.load(`16px "${name}"`)).length, family);
     assert.ok(faces > 0, `Expected the bundled font ${family} to load.`);
   }
 
-  // A visitor makes one choice of their own.
+  // A visitor opens the program that is due and makes one choice of their own.
+  await page.getByTestId('open-program').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Who owns the triage workflow?');
   await page.getByTestId('start-guide').click();
   await page.getByTestId('ws-triage').click();
   await page.getByTestId('option-forward').check();
@@ -68,21 +72,35 @@ try {
   await expect(page.getByRole('complementary', { name: 'Worked example' })).toBeVisible();
   await expect(page.getByTestId('rules-kept')).toHaveText('4 of 4 kept');
 
+  // Inside the example, the plan and the measures read from the finished record.
+  await page.getByTestId('switch-adoption').click();
+  await expect(page.getByTestId('plan-basis')).toHaveAttribute('data-fit', 'matches');
+  await page.getByTestId('switch-measures').click();
+  await expect(page.getByTestId('health')).toHaveAttribute('data-status', 'ready');
+  await expect(page.getByTestId('baseline-one-pass')).toHaveText('71%');
+
   // Leaving it returns to the visitor's own run, unchanged.
   await page.getByRole('link', { name: 'Return to my own run' }).click();
   await expect(page).toHaveURL(new URL('#/', base).href);
+  await page.getByTestId('switch-program').click();
   await page.getByTestId('nav-signal').click();
   await expect(page.getByTestId('option-forward')).toBeChecked();
   await page.getByTestId('nav-record').click();
   await expect(page.getByTestId('rules-kept')).toHaveText('0 of 4 kept');
 
-  // A direct link to a step survives a reload.
-  const deepLink = new URL('#/align', base);
-  await page.goto(deepLink.href);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bring three leaders to one option.');
-  await page.reload();
-  await expect(page).toHaveURL(deepLink.href);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bring three leaders to one option.');
+  // A direct link to a step, and to a view after the decision, survives a reload.
+  for (const [hash, title] of [
+    ['#/align', 'Bring three leaders to one option.'],
+    ['#/adoption', 'Help three teams take it up.'],
+    ['#/measures', 'Know whether it held.'],
+  ]) {
+    const deepLink = new URL(hash, base);
+    await page.goto(deepLink.href);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    await page.reload();
+    await expect(page).toHaveURL(deepLink.href);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+  }
 
   for (const path of assets) assert.ok(path.startsWith(base.pathname), `Unexpected root-relative asset: ${path}`);
   for (const extension of ['.js', '.css', '.woff2']) {
@@ -92,7 +110,9 @@ try {
     );
   }
   assert.deepEqual(failures, [], 'Browser errors or failed requests');
-  console.log(`Passed ${base.href} with ${assets.size} scoped assets: overview, worked example, restored run and deep-link reload.`);
+  console.log(
+    `Passed ${base.href} with ${assets.size} scoped assets: portfolio, program, worked example, restored run and deep-link reloads.`,
+  );
 } finally {
   await Promise.all([browser?.close(), server?.close()]);
 }

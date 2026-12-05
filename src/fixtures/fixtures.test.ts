@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { STEPS } from '../lib/router';
-import { ASKS, COMPANY, DECIDER, GROUND_RULES, LEADERS } from './company';
+import { addDays } from '../lib/format';
+import { SECTIONS, STEPS, isViewId, sectionOf } from '../lib/router';
+import { ADOPTION_BASIS, AUDIENCES, FIRST_WEEK, LEFT_OUT_OF_MESSAGES, MOMENTS } from './adoption';
+import { ASKS, COMPANY, DATES, DECIDER, GROUND_RULES, LEADERS } from './company';
 import { DECISIONS, OWNERSHIP, RECORD_STATIC, STRONG_CHOICES, TRADEOFFS } from './decisions';
 import { GUIDE_ENTRIES } from './guide';
 import { SOURCES } from './knowledge';
+import { ADOPTING_TEAMS, DECLINED_MEASURES, MEASURES } from './measures';
+import { AGENDA, ORDERING_QUESTIONS, ORDER_OWNER_NOTE, PROGRAMS, PROGRAM_BY_ID, STAGES } from './portfolio';
 import { ROLE_FIT, ROLE_FIT_INTRO } from './roleFit';
 import { SMART_REPORT } from './smartReport';
 
@@ -85,10 +89,126 @@ describe('the scenario', () => {
     }
   });
 
-  it('maps each role-fit row to a step that exists, and admits what is not shown', () => {
+  it('maps each role-fit row to a view that exists, and admits what is not shown', () => {
     for (const row of ROLE_FIT) {
-      if (row.stepId) expect(STEPS.some((s) => s.id === row.stepId)).toBe(true);
+      if (row.viewId) expect(isViewId(row.viewId), row.id).toBe(true);
       expect(row.notShown.length).toBeGreaterThan(10);
+    }
+    expect(new Set(ROLE_FIT.map((row) => row.id)).size).toBe(ROLE_FIT.length);
+  });
+});
+
+describe('the portfolio', () => {
+  it('runs every program along six stages, and the first four are the steps of the guide', () => {
+    expect(STAGES).toHaveLength(6);
+    expect(STAGES.slice(0, STEPS.length).map((s) => s.id)).toEqual(STEPS.map((s) => s.id));
+    expect(STAGES.filter((s) => s.part === 'land').map((s) => s.id)).toEqual(['adopt', 'measure']);
+  });
+
+  it('gives every view of the switch a home, and puts the steps inside the program', () => {
+    expect(SECTIONS.map((s) => s.id)).toEqual(['portfolio', 'program', 'adoption', 'measures']);
+    for (const section of SECTIONS) expect(sectionOf(section.view)).toBe(section.id);
+    for (const step of STEPS) expect(sectionOf(step.id)).toBe('program');
+  });
+
+  it('ranks the programs without gaps and works exactly one of them in depth, the first', () => {
+    expect(PROGRAMS.map((p) => p.rank).sort()).toEqual(PROGRAMS.map((_, i) => i + 1));
+    const inDepth = PROGRAMS.filter((p) => p.inDepth);
+    expect(inDepth.map((p) => p.rank)).toEqual([1]);
+    for (const program of PROGRAMS) expect(program.whyHere.length, program.id).toBeGreaterThan(30);
+  });
+
+  it('writes every link between two programs from both sides', () => {
+    for (const program of PROGRAMS) {
+      for (const link of program.links) {
+        expect(link.programId, program.id).not.toBe(program.id);
+        const back = PROGRAM_BY_ID[link.programId].links.some((other) => other.programId === program.id);
+        expect(back, `${link.programId} should link back to ${program.id}`).toBe(true);
+      }
+    }
+  });
+
+  it('gives every program a next step, with a date or a named point in the year', () => {
+    for (const program of PROGRAMS) {
+      if (program.next.date) expect(program.next.date > DATES.today, program.id).toBe(true);
+      else expect(program.next.when, program.id).toBeTruthy();
+      expect(Boolean(program.next.date) && Boolean(program.next.when), `${program.id} has a date or a label, never both`).toBe(false);
+    }
+  });
+
+  it('keeps the week ahead inside the week after the scenario’s date', () => {
+    for (const item of AGENDA) {
+      expect(PROGRAM_BY_ID[item.programId], item.id).toBeDefined();
+      expect(item.date > DATES.today && item.date <= addDays(DATES.today, 7), item.id).toBe(true);
+    }
+    expect(AGENDA.some((item) => item.date === DECIDER.date)).toBe(true);
+  });
+});
+
+describe('the adoption plan', () => {
+  it('follows the choices that keep their ground rules', () => {
+    expect(ADOPTION_BASIS).toEqual({ optionId: STRONG_CHOICES.option, commsId: STRONG_CHOICES.comms });
+  });
+
+  it('runs in date order, from the decision to the last check', () => {
+    const dates = MOMENTS.map((m) => m.date);
+    expect(dates).toEqual([...dates].sort());
+    expect(MOMENTS[0]).toMatchObject({ kind: 'decision', date: DECIDER.date });
+    expect(MOMENTS.find((m) => m.kind === 'live')?.date).toBe(DATES.sharedLive);
+    expect(new Set(MOMENTS.map((m) => m.id)).size).toBe(MOMENTS.length);
+  });
+
+  it('tells every group after the decision and before go-live', () => {
+    for (const audience of AUDIENCES) {
+      const moment = MOMENTS.find((m) => m.id === audience.momentId);
+      expect(moment?.kind, audience.id).toBe('told');
+      expect(moment!.date > DECIDER.date && moment!.date < DATES.sharedLive, audience.id).toBe(true);
+    }
+    expect(MOMENTS.filter((m) => m.kind === 'told')).toHaveLength(AUDIENCES.length);
+  });
+
+  it('puts no usage number and no claim about time saved in any message', () => {
+    const figure = /\d+\s?%|\d[\d,]*\s+sessions|\b\d{3,}\b/;
+    const saving = /time saved|hours|faster|productiv/i;
+    for (const audience of AUDIENCES) {
+      for (const line of audience.message.lines) {
+        expect(line, audience.id).not.toMatch(figure);
+        expect(line, audience.id).not.toMatch(saving);
+      }
+    }
+    expect(LEFT_OUT_OF_MESSAGES.map((item) => item.id)).toEqual(['numbers', 'time-saved', 'names']);
+  });
+
+  it('tells each group what changes, what stays and what is asked', () => {
+    for (const audience of AUDIENCES) {
+      for (const text of [audience.changes, audience.stays, audience.ask, audience.question.answer]) {
+        expect(text.length, audience.id).toBeGreaterThan(20);
+      }
+      expect(audience.message.lines.length, audience.id).toBeGreaterThanOrEqual(2);
+    }
+  });
+});
+
+describe('the measures', () => {
+  it('reads whether it landed, watches one guardrail and asks the people affected', () => {
+    expect(new Set(MEASURES.map((m) => m.kind))).toEqual(new Set(['landed', 'guardrail', 'people']));
+    expect(MEASURES.filter((m) => m.kind === 'guardrail')).toHaveLength(1);
+    expect(ADOPTING_TEAMS).toHaveLength(3);
+  });
+
+  it('counts no person and claims no time saved', () => {
+    const personal = /per person|per coordinator|each person|hours saved|time saved|productivity/i;
+    for (const measure of MEASURES) {
+      for (const text of [measure.label, measure.why, measure.day30 ?? '', measure.day90 ?? ''])
+        expect(text, measure.id).not.toMatch(personal);
+    }
+  });
+
+  it('declines the measures that would, each with a reason and something to read in their place', () => {
+    expect(DECLINED_MEASURES.map((d) => d.id)).toEqual(['hours-saved', 'per-person', 'per-coordinator']);
+    for (const declined of DECLINED_MEASURES) {
+      expect(declined.why.length, declined.id).toBeGreaterThan(30);
+      expect(declined.instead.length, declined.id).toBeGreaterThan(20);
     }
   });
 });
@@ -122,6 +242,47 @@ describe('copy', () => {
     ...SMART_REPORT.automations.map((a) => a.description),
     ...SMART_REPORT.recommendations.flatMap((r) => [r.title, r.basis]),
     ...SMART_REPORT.focus.sessions.map((s) => s.summary),
+    ...PROGRAMS.flatMap((p) => [
+      p.name,
+      p.question,
+      p.owner,
+      p.decider,
+      p.standing,
+      p.whyHere,
+      p.next.text,
+      p.next.when ?? '',
+      p.affected,
+      ...p.links.map((l) => l.how),
+    ]),
+    ...AGENDA.map((a) => a.text),
+    ...ORDERING_QUESTIONS.flatMap((q) => [q.question, q.answer]),
+    ORDER_OWNER_NOTE,
+    ...MOMENTS.map((m) => m.label),
+    ...AUDIENCES.flatMap((a) => [
+      a.label,
+      a.who,
+      a.hearsFrom,
+      a.how,
+      a.changes,
+      a.stays,
+      a.ask,
+      ...a.message.lines,
+      a.question.asks,
+      a.question.answer,
+    ]),
+    ...FIRST_WEEK.flatMap((s) => [s.when, s.text]),
+    ...LEFT_OUT_OF_MESSAGES.flatMap((item) => [item.what, item.why]),
+    ...MEASURES.flatMap((m) => [
+      m.label,
+      m.why,
+      m.baseline?.text ?? '',
+      m.baseline?.note ?? '',
+      m.day30 ?? '',
+      m.day90 ?? '',
+      m.source,
+      m.owner,
+    ]),
+    ...DECLINED_MEASURES.flatMap((d) => [d.label, d.askedBy, d.why, d.instead]),
   ];
 
   it('uses no em dashes and no semicolons', () => {

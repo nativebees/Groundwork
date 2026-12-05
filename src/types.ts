@@ -186,6 +186,159 @@ export interface OwnershipOption {
 }
 
 /* ------------------------------------------------------------------ */
+/* The portfolio                                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Every program moves along the same six stages. The first four are the steps
+ * of the guide and end in a decision record. The last two are what follows it.
+ */
+export type StageId = StepId | 'adopt' | 'measure';
+
+export type ProgramId = 'triage' | 'report-rules' | 'manager-guide' | 'role-review';
+
+export interface ProgramLink {
+  programId: ProgramId;
+  /** How the two programs touch, in one sentence. */
+  how: string;
+}
+
+export interface Program {
+  id: ProgramId;
+  /** Place in the order. 1 comes first. */
+  rank: number;
+  name: string;
+  /** The question the program exists to answer. */
+  question: string;
+  /** Who runs it day to day. */
+  owner: string;
+  decider: string;
+  /** Where it stands. null means it has not started. The program worked in depth takes its stage from the visitor's run. */
+  stage: StageId | null;
+  /** One sentence on where it stands. */
+  standing: string;
+  /** Why it sits at this place in the order. */
+  whyHere: string;
+  /** What happens next. `when` stands in where there is no fixed date. */
+  next: { date: ISODate | null; when?: string; text: string };
+  affected: string;
+  links: ProgramLink[];
+  /** True for the one program this demo works in depth. */
+  inDepth: boolean;
+}
+
+/** Something the program manager does in the coming week. */
+export interface AgendaItem {
+  id: string;
+  date: ISODate;
+  programId: ProgramId;
+  text: string;
+}
+
+/** One of the questions the order is decided on. */
+export interface OrderingQuestion {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* The adoption plan                                                   */
+/* ------------------------------------------------------------------ */
+
+export type AudienceId = 'builders' | 'support-team' | 'new-teams' | 'managers' | 'company';
+
+/** A dated point in the plan: the decision, a group being told, go-live or a check. */
+export interface Moment {
+  id: string;
+  date: ISODate;
+  label: string;
+  kind: 'decision' | 'told' | 'live' | 'check';
+}
+
+export interface Audience {
+  id: AudienceId;
+  label: string;
+  /** Who they are, in a few words. */
+  who: string;
+  hearsFrom: string;
+  /** How it reaches them. */
+  how: string;
+  momentId: string;
+  changes: string;
+  stays: string;
+  /** What is asked of them. */
+  ask: string;
+  /** A draft of what they are told. Never contains a usage number. */
+  message: { from: string; lines: string[] };
+  /** The question they are most likely to ask, with the answer. */
+  question: { asks: string; answer: string };
+}
+
+/** What a team does in its first week on the shared workflow. */
+export interface FirstWeekStep {
+  id: string;
+  when: string;
+  text: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Measures                                                            */
+/* ------------------------------------------------------------------ */
+
+export type MeasureKind = 'landed' | 'guardrail' | 'people';
+
+export interface MeasureReading {
+  /** The figure as it is shown. */
+  text: string;
+  /** Set when the figure is a share of a whole, so it can be drawn. */
+  ratio?: { part: number; whole: number };
+  note?: string;
+}
+
+/** A measure as it is defined. Its baseline is filled in from the synthetic Smart Report where one exists. */
+export interface MeasureDefinition {
+  id: string;
+  kind: MeasureKind;
+  label: string;
+  /** Why it is worth reading. */
+  why: string;
+  /** A baseline that does not come from the report. */
+  baseline?: MeasureReading;
+  /** What the read at each point should show. null where nothing is read then. */
+  day30: string | null;
+  day90: string | null;
+  source: string;
+  owner: string;
+}
+
+export interface Measure extends MeasureDefinition {
+  baseline: MeasureReading;
+  /** Where the baseline comes from: the synthetic Smart Report, or the scenario itself. */
+  baselineFrom: 'report' | 'scenario';
+}
+
+/** A measure somebody asked for that is left off, with the reason. */
+export interface DeclinedMeasure {
+  id: string;
+  label: string;
+  askedBy: string;
+  why: string;
+  instead: string;
+}
+
+/** One reading of whether the decision is ready to hold, taken from the visitor's own record. */
+export interface HealthMeter {
+  id: 'rules' | 'owners' | 'leaders';
+  label: string;
+  part: number;
+  whole: number;
+  /** True while the choice behind it has not been made. */
+  open: boolean;
+  note: string;
+}
+
+/* ------------------------------------------------------------------ */
 /* Visitor state                                                       */
 /* ------------------------------------------------------------------ */
 

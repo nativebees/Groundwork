@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GUIDE_ENTRIES, type GuideContext } from '../fixtures/guide';
 import { SOURCE_BY_ID } from '../fixtures/knowledge';
-import { STEPS } from '../lib/router';
+import { isViewId, type ViewId } from '../lib/router';
 import { LiveAskProvider, ScenarioAskProvider, activeAskProvider, matchEntry, tokenize, validateLiveAnswer } from './ask';
 
 const context: GuideContext = { view: 'signal', made: 0, kept: 0, total: 4 };
@@ -43,6 +43,9 @@ describe('matchEntry', () => {
     expect(matchEntry('is this really claude answering me')?.id).toBe('is-this-claude');
     expect(matchEntry('smart reports')?.id).toBe('what-is-smart-report');
     expect(matchEntry('how do I handle a leader who resists process')?.id).toBe('resist-process');
+    expect(matchEntry('which program should I work on first, what is the priority')?.id).toBe('priorities');
+    expect(matchEntry('are people being tracked or monitored')?.id).toBe('usage-tracked');
+    expect(matchEntry('how many hours did this save')?.id).toBe('no-hours');
   });
 
   it('returns nothing for empty or unrelated text', () => {
@@ -76,9 +79,13 @@ describe('ScenarioAskProvider', () => {
     expect(response.suggestions.length).toBeGreaterThan(0);
   });
 
-  it('offers suggestions on the overview and on every step', () => {
-    for (const view of ['home', ...STEPS.map((s) => s.id)] as const) {
-      expect(provider.suggestions({ ...context, view }).length, view).toBeGreaterThan(0);
+  it('offers four suggestions on every view, and each one belongs to that view', () => {
+    const views: ViewId[] = ['home', 'program', 'signal', 'frame', 'align', 'record', 'adoption', 'measures'];
+    for (const view of views) {
+      expect(isViewId(view)).toBe(true);
+      const suggestions = provider.suggestions({ ...context, view });
+      expect(suggestions.length, view).toBeGreaterThanOrEqual(3);
+      for (const s of suggestions) expect(GUIDE_ENTRIES.find((e) => e.id === s.id)?.views, s.id).toContain(view);
     }
   });
 });

@@ -72,7 +72,7 @@ export function SignalView() {
         </div>
       </Stage>
 
-      <StepNav back="home" next={chosen && focusOpen ? 'frame' : undefined} nextLabel="Name the decision" testId="next-frame" />
+      <StepNav back="program" next={chosen && focusOpen ? 'frame' : undefined} nextLabel="Name the decision" testId="next-frame" />
     </div>
   );
 }

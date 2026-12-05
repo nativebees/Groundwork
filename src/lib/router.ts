@@ -3,12 +3,23 @@ import type { StepId } from '../types';
 
 /**
  * Hash navigation. Direct links such as #/align survive a reload on any static
- * host with no server configuration. The URL identifies a step, not a visitor's choices.
+ * host with no server configuration. The URL identifies a view, not a visitor's choices.
  */
 
-export type ViewId = 'home' | StepId;
+/** The portfolio is 'home'. The program brief and its four steps follow, then what comes after the decision. */
+export type ViewId = 'home' | 'program' | StepId | 'adoption' | 'measures';
 
-/** The four steps of the guide. The overview ('home') sits in front of them. */
+/** The four views of the switch at the top of every page. */
+export type SectionId = 'portfolio' | 'program' | 'adoption' | 'measures';
+
+export const SECTIONS: Array<{ id: SectionId; label: string; view: ViewId }> = [
+  { id: 'portfolio', label: 'Portfolio', view: 'home' },
+  { id: 'program', label: 'Program', view: 'program' },
+  { id: 'adoption', label: 'Adoption', view: 'adoption' },
+  { id: 'measures', label: 'Measures', view: 'measures' },
+];
+
+/** The four steps of the guide. They sit inside the program view and end in the decision record. */
 export const STEPS: Array<{ id: StepId; label: string; step: number; action: string; summary: string }> = [
   {
     id: 'signal',
@@ -40,14 +51,26 @@ export const STEPS: Array<{ id: StepId; label: string; step: number; action: str
   },
 ];
 
+const VIEWS: ViewId[] = ['home', 'program', ...STEPS.map((s) => s.id), 'adoption', 'measures'];
+
+export function isViewId(value: string): value is ViewId {
+  return (VIEWS as string[]).includes(value);
+}
+
+/** Which of the four switch positions a view belongs to. The steps belong to the program. */
+export function sectionOf(view: ViewId): SectionId {
+  if (view === 'home') return 'portfolio';
+  if (view === 'adoption' || view === 'measures') return view;
+  return 'program';
+}
+
 export interface Route {
   view: ViewId;
 }
 
 export function parseHash(hash: string): Route {
-  const [, view] = hash.replace(/^#/, '').split('/');
-  const known = STEPS.find((s) => s.id === view);
-  return { view: known ? known.id : 'home' };
+  const [, view = ''] = hash.replace(/^#/, '').split('/');
+  return { view: isViewId(view) ? view : 'home' };
 }
 
 export function hrefFor(view: ViewId): string {

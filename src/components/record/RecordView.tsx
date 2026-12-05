@@ -14,7 +14,7 @@ import { ChoiceGroup } from '../Choice';
 import { useGuideDock } from '../GuideDock';
 import { StepHeader, StepNav } from '../StepParts';
 import { useFeedback } from '../ui/feedback';
-import { Button, LinkButton, Tag } from '../ui/primitives';
+import { Button, Tag } from '../ui/primitives';
 
 const STATUS: Record<RuleStatus, { icon: ReactNode; word: string; className: string }> = {
   kept: { icon: <CircleCheck size={16} aria-hidden="true" />, word: 'Kept', className: 'text-sage-deep' },
@@ -345,19 +345,17 @@ export function RecordView({ onOpenAbout }: { onOpenAbout: () => void }) {
       {ready && (
         <section className="mt-12 border-t border-rule-strong pt-8" aria-labelledby="closing-title" data-testid="closing">
           <h2 id="closing-title" className="font-display text-[28px] sm:text-[34px]">
-            That is the whole method.
+            The decision is ready. Landing it comes next.
           </h2>
           <p className="mt-3 max-w-[66ch] text-[15.5px] leading-relaxed text-ink-2">
             You used a usage report for what it is for, turned three asks into one question, gave every part an owner and decided who hears
-            first. The role this was built for asks for the same four things, on harder problems and with real people.
+            first. The adoption plan takes those choices to the people they affect, and the measures say how anyone will know the decision
+            held.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             <Button variant="secondary" onClick={onOpenAbout} data-testid="closing-about">
               See how this maps to the role
             </Button>
-            <LinkButton href={hrefFor('home')} variant="ghost">
-              Back to the overview
-            </LinkButton>
           </div>
         </section>
       )}
@@ -367,7 +365,7 @@ export function RecordView({ onOpenAbout }: { onOpenAbout: () => void }) {
         give the same page.
       </p>
 
-      <StepNav back="align" />
+      <StepNav back="align" next={commsChosen ? 'adoption' : undefined} nextLabel="Plan the adoption" testId="next-adoption" />
     </div>
   );
 }

@@ -62,15 +62,20 @@ interface PipProps {
   decorative?: boolean;
   /** A slow breathing motion for when Pip is waiting. Off by default. */
   idle?: boolean;
+  /** Where Pip stands when drawn inside a larger SVG. */
+  x?: number;
+  y?: number;
 }
 
-export function Pip({ state = 'ready', size = 40, className, decorative = false, idle = false }: PipProps) {
+export function Pip({ state = 'ready', size = 40, className, decorative = false, idle = false, x, y }: PipProps) {
   const id = useId();
   const body = `${id}-body`;
   const shine = `${id}-shine`;
   return (
     <svg
       viewBox="0 0 72 72"
+      x={x}
+      y={y}
       width={size}
       height={size}
       className={cn('shrink-0 overflow-visible', className)}

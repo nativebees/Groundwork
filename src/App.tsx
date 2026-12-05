@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, CircleAlert, Info, RotateCcw, X } from 'lucide-react';
 import { AboutDrawer } from './components/AboutDrawer';
+import { AdoptionView } from './components/adoption/AdoptionView';
 import { GuideDock } from './components/GuideDock';
 import { HomeView } from './components/home/HomeView';
+import { MeasuresView } from './components/measures/MeasuresView';
+import { ProgramView } from './components/program/ProgramView';
 import { RecordView } from './components/record/RecordView';
 import { AlignView } from './components/steps/AlignView';
 import { FrameView } from './components/steps/FrameView';
@@ -14,7 +17,8 @@ import { cn } from './lib/cn';
 import { startAnalytics, trackView } from './lib/analytics';
 import { isWorkedExample, workedExampleUrl } from './lib/example';
 import { formatTime } from './lib/format';
-import { STEPS, hrefFor, useHashRoute, type ViewId } from './lib/router';
+import { PROGRAM_BY_ID } from './fixtures/portfolio';
+import { SECTIONS, STEPS, hrefFor, sectionOf, useHashRoute, type ViewId } from './lib/router';
 import { activeAskProvider } from './providers/ask';
 import { stepProgress } from './rules/record';
 import { createExampleStorage } from './state/example';
@@ -32,11 +36,14 @@ export function App() {
 }
 
 const VIEW_TITLE: Record<ViewId, string> = {
-  home: 'From a shared problem to a decision that holds',
+  home: 'Four programs, held at once',
+  program: 'Who owns the triage workflow',
   signal: 'Read what changed',
   frame: 'Name the decision',
   align: 'Bring the leaders along',
   record: 'Write it so it holds',
+  adoption: 'Help three teams take it up',
+  measures: 'Know whether it held',
 };
 
 /** Three contour corners and a stake: the first lines set out before anything is built. */
@@ -64,6 +71,9 @@ function Shell() {
   const ask = activeAskProvider();
   const example = isWorkedExample();
   const progress = stepProgress(state);
+  const section = sectionOf(route.view);
+  const sectionIndex = SECTIONS.findIndex((s) => s.id === section);
+  const inDepth = PROGRAM_BY_ID.triage;
 
   // Keep the document title, scroll position and focus predictable on navigation.
   const firstRender = useRef(true);
@@ -146,43 +156,39 @@ function Shell() {
                   <Mark />
                   <span className="flex flex-col leading-none">
                     <span className="font-display text-[24px] leading-none tracking-[-0.02em] text-ink">Groundwork</span>
-                    <span className="mt-1 text-[11px] text-ink-2">Decision guide</span>
+                    <span className="mt-1 text-[11px] text-ink-2">People program guide</span>
                   </span>
-                  <span className="sr-only">, overview</span>
+                  <span className="sr-only">, portfolio</span>
                 </a>
 
-                <nav aria-label="Steps" className="order-last w-full md:order-none md:flex md:w-auto md:flex-1 md:justify-center">
-                  <ol className="flex items-center justify-between gap-0.5 rounded-full border border-rule-strong bg-paper p-1 shadow-paper md:inline-flex md:justify-start">
-                    {STEPS.map((step) => {
-                      const active = route.view === step.id;
-                      const done = progress[step.id];
+                {/* One switch for the four views. The pill slides to the view that is open. */}
+                <nav aria-label="Views" className="order-last flex w-full justify-center lg:order-none lg:w-auto lg:flex-1">
+                  <ul className="relative grid w-full max-w-[460px] grid-cols-4 rounded-full border border-rule-strong bg-paper p-1 shadow-paper lg:w-[420px]">
+                    <li
+                      role="presentation"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-full bg-ink transition-transform duration-300 ease-[cubic-bezier(0.2,0.7,0.2,1)]"
+                      style={{ transform: `translateX(${sectionIndex * 100}%)` }}
+                    />
+                    {SECTIONS.map((item) => {
+                      const active = item.id === section;
                       return (
-                        <li key={step.id}>
+                        <li key={item.id} className="relative">
                           <a
-                            href={hrefFor(step.id)}
-                            aria-current={active ? 'page' : undefined}
-                            data-testid={`nav-${step.id}`}
+                            href={hrefFor(item.view)}
+                            aria-current={active ? (route.view === item.view ? 'page' : 'true') : undefined}
+                            data-testid={`switch-${item.id}`}
                             className={cn(
-                              'flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] whitespace-nowrap no-underline transition-colors duration-200 sm:pr-3.5 sm:pl-1.5',
-                              active ? 'bg-ink font-semibold text-canvas' : 'text-ink-2 hover:bg-surface-soft hover:text-ink',
+                              'flex h-8 items-center justify-center rounded-full px-1 text-[13px] whitespace-nowrap no-underline transition-colors duration-300',
+                              active ? 'font-semibold text-canvas' : 'text-ink-2 hover:text-ink',
                             )}
                           >
-                            <span
-                              aria-hidden="true"
-                              className={cn(
-                                'tabular hidden h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold sm:flex',
-                                active ? 'bg-canvas text-ink' : done ? 'bg-sage-wash text-sage-deep' : 'bg-surface text-ink-2',
-                              )}
-                            >
-                              {done && !active ? <Check size={12} strokeWidth={3} /> : step.step}
-                            </span>
-                            {step.label}
-                            {done && <span className="sr-only">, choice made</span>}
+                            {item.label}
                           </a>
                         </li>
                       );
                     })}
-                  </ol>
+                  </ul>
                 </nav>
 
                 <div className="ml-auto flex items-center gap-1">
@@ -207,6 +213,65 @@ function Shell() {
                 </div>
               </div>
             </div>
+
+            {/* The program has its own steps. They show only while the program is open. */}
+            {section === 'program' && (
+              <div className="view-in border-b border-rule bg-paper" data-testid="program-bar">
+                <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-x-5 gap-y-1.5 px-4 py-1.5 sm:px-6">
+                  <p className="text-[12.5px] text-ink-2">
+                    <span className="font-semibold text-ink">Program {inDepth.rank}</span> {inDepth.name}
+                  </p>
+                  <nav aria-label="Program steps" className="w-full sm:w-auto">
+                    <ul className="flex items-center justify-between gap-0.5 sm:justify-start">
+                      <li>
+                        <a
+                          href={hrefFor('program')}
+                          aria-current={route.view === 'program' ? 'page' : undefined}
+                          data-testid="nav-brief"
+                          className={cn(
+                            'flex h-8 items-center rounded-full px-3 text-[13px] whitespace-nowrap no-underline transition-colors duration-200',
+                            route.view === 'program'
+                              ? 'bg-ink font-semibold text-canvas'
+                              : 'text-ink-2 hover:bg-surface-soft hover:text-ink',
+                          )}
+                        >
+                          Brief
+                        </a>
+                      </li>
+                      {STEPS.map((step) => {
+                        const active = route.view === step.id;
+                        const done = progress[step.id];
+                        return (
+                          <li key={step.id}>
+                            <a
+                              href={hrefFor(step.id)}
+                              aria-current={active ? 'page' : undefined}
+                              data-testid={`nav-${step.id}`}
+                              className={cn(
+                                'flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] whitespace-nowrap no-underline transition-colors duration-200 sm:pr-3.5 sm:pl-1.5',
+                                active ? 'bg-ink font-semibold text-canvas' : 'text-ink-2 hover:bg-surface-soft hover:text-ink',
+                              )}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={cn(
+                                  'tabular hidden h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold sm:flex',
+                                  active ? 'bg-canvas text-ink' : done ? 'bg-sage-wash text-sage-deep' : 'bg-surface text-ink-2',
+                                )}
+                              >
+                                {done && !active ? <Check size={12} strokeWidth={3} /> : step.step}
+                              </span>
+                              {step.label}
+                              {done && <span className="sr-only">, choice made</span>}
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </nav>
+                </div>
+              </div>
+            )}
           </header>
 
           {example && (
@@ -214,7 +279,7 @@ function Shell() {
               <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 text-[13px] sm:px-6">
                 <p>
                   <span className="font-semibold">Worked example. </span>
-                  The four choices that keep every ground rule, and the record they produce.
+                  The four choices that keep every ground rule, and the record, plan and measures they lead to.
                 </p>
                 <a href={workedExampleUrl(false)} className="font-semibold text-ink underline underline-offset-4">
                   Return to my own run
@@ -239,15 +304,21 @@ function Shell() {
         )}
 
         <main id="main" ref={mainRef} tabIndex={-1} className="flex-1 outline-none">
-          {route.view === 'home' && <HomeView />}
-          {route.view === 'signal' && <SignalView />}
-          {route.view === 'frame' && <FrameView />}
-          {route.view === 'align' && <AlignView />}
-          {route.view === 'record' && <RecordView onOpenAbout={() => setAboutOpen(true)} />}
+          {/* Each view fades in when it is opened. The key restarts the fade on every change. */}
+          <div key={route.view} className="view-in">
+            {route.view === 'home' && <HomeView />}
+            {route.view === 'program' && <ProgramView />}
+            {route.view === 'signal' && <SignalView />}
+            {route.view === 'frame' && <FrameView />}
+            {route.view === 'align' && <AlignView />}
+            {route.view === 'record' && <RecordView onOpenAbout={() => setAboutOpen(true)} />}
+            {route.view === 'adoption' && <AdoptionView />}
+            {route.view === 'measures' && <MeasuresView />}
+          </div>
         </main>
 
         <footer className="border-t border-rule">
-          <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-20 text-[12px] text-ink-2 sm:px-6 sm:pb-6">
+          <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-20 text-[12px] text-ink-2 sm:pr-52 sm:pb-6 sm:pl-6 2xl:pr-6">
             <p>Groundwork is an independent concept. It is not an Anthropic product, and it does not call Claude at runtime.</p>
             <button
               type="button"
@@ -299,7 +370,7 @@ function Shell() {
           <p className="text-[14px] leading-relaxed">
             {example
               ? 'This puts the sample run back to its four choices. Your own run is separate and is not touched.'
-              : 'Your four choices are stored in this browser only. Starting over clears them and takes you back to the overview.'}
+              : 'Your four choices are stored in this browser only. Starting over clears them and takes you back to the portfolio.'}
           </p>
         </Modal>
       </div>
